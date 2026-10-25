@@ -106,11 +106,6 @@
                             IsVisible="False"
                             ToolTip.Tip="Abre o painel do Sunshine no navegador" />
 
-                    <Button x:Name="BtnOpenThorFiles" Content="📂 Abrir arquivos do Thor"
-                            Click="BtnOpenThorFiles_Click" Classes="btn default"
-                            Margin="12,0,0,0" VerticalAlignment="Center" />
-                    <TextBlock x:Name="MountStatusText" Text="" VerticalAlignment="Center"
-                               Margin="8,0,0,0" FontSize="11" Foreground="#78909c" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
@@ -176,46 +171,6 @@
                         </StackPanel>
                     </Border>
 
-                    <Border x:Name="MountPrereqPanel" IsVisible="False" Padding="24"
-                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                            MaxWidth="520">
-                        <StackPanel Spacing="12">
-                            <TextBlock Text="Pré-requisitos para abrir os arquivos do Thor"
-                                       Foreground="#00d4ff" FontSize="15" FontWeight="Bold"
-                                       HorizontalAlignment="Center" TextAlignment="Center" />
-                            <TextBlock Text="Resolva os itens abaixo e tente de novo. O app não instala nada por você — só orienta."
-                                       Foreground="#78909c" FontSize="11" TextWrapping="Wrap"
-                                       HorizontalAlignment="Center" TextAlignment="Center" />
-
-                            <ItemsControl x:Name="MountPrereqList">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="local:PrereqItem">
-                                        <Border Background="#16213e" BorderBrush="#0f3460" BorderThickness="1"
-                                                CornerRadius="4" Padding="12" Margin="0,0,0,8">
-                                            <StackPanel Spacing="4">
-                                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                                    <TextBlock Text="⚠" Foreground="#ff5252" FontSize="13"
-                                                               VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding Name}" Foreground="#e0e0e0"
-                                                               FontSize="13" FontWeight="Bold"
-                                                               TextWrapping="Wrap" VerticalAlignment="Center" />
-                                                </StackPanel>
-                                                <TextBlock Text="{Binding Guidance}" Foreground="#78909c"
-                                                           FontSize="11" TextWrapping="Wrap"
-                                                           IsVisible="{Binding Guidance, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                                <Button Content="Abrir link"
-                                                        Click="PrereqLink_Click"
-                                                        Tag="{Binding Url}"
-                                                        Classes="btn primary" FontSize="11" Padding="10,4"
-                                                        HorizontalAlignment="Left" Margin="0,2,0,0"
-                                                        IsVisible="{Binding HasUrl}" />
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
                 </Grid>
             </Border>
         </DockPanel>

@@ -1,13 +1,10 @@
 using AynThorManager.Core.Interfaces;
 using AynThorManager.Infrastructure.Adb;
-using AynThorManager.Infrastructure.Files;
-using AynThorManager.Infrastructure.Mount;
 using AynThorManager.Infrastructure.Network;
 using AynThorManager.Infrastructure.Streaming;
 using AynThorManager.Infrastructure.Settings;
 using AynThorManager.Services.Adb;
 using AynThorManager.Services.Connection;
-using AynThorManager.Services.Mount;
 using AynThorManager.Services.Streaming;
 using AynThorManager.Services.Telemetry;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -22,7 +19,6 @@ public sealed class AppServices
     public NetworkMonitor NetworkMonitor { get; }
     public StreamingService Streaming { get; }
     public ReverseStreamingService ReverseStreaming { get; }
-    public ThorMountService ThorMount { get; }
     public ISecretStore Secrets { get; }
 
     private AppServices(
@@ -31,7 +27,6 @@ public sealed class AppServices
         NetworkMonitor networkMonitor,
         StreamingService streaming,
         ReverseStreamingService reverseStreaming,
-        ThorMountService thorMount,
         ISecretStore secrets)
     {
         Device = device;
@@ -39,7 +34,6 @@ public sealed class AppServices
         NetworkMonitor = networkMonitor;
         Streaming = streaming;
         ReverseStreaming = reverseStreaming;
-        ThorMount = thorMount;
         Secrets = secrets;
     }
 
@@ -67,23 +61,10 @@ public sealed class AppServices
             new SunshineHost(),
             NullLogger<ReverseStreamingService>.Instance);
 
-        var fileGateway = new ActiveDeviceAdbFileGateway(executor, () => device.Current?.Serial);
-        var fileCache = new FileCache(fileGateway);
-        var fuseFilesystem = new ThorFuseFilesystem(fileGateway, fileCache);
-        var fuseMount = new ThorFuseMount(fuseFilesystem, fileCache);
-
-        var thorMount = new ThorMountService(
-            device,
-            new FuseMountPrerequisites(),
-            fuseMount,
-            new GtkBookmark(),
-            new FileManagerLauncher(),
-            NullLogger<ThorMountService>.Instance);
-
         var secrets = new SecretToolStore();
 
         return new AppServices(
             device, directConnection, networkMonitor, streaming, reverseStreaming,
-            thorMount, secrets);
+            secrets);
     }
 }

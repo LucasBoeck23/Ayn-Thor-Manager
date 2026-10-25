@@ -3,7 +3,6 @@ using Avalonia.Threading;
 using AynThorManager.Core.Interfaces;
 using AynThorManager.Desktop.Composition;
 using AynThorManager.Services.Connection;
-using AynThorManager.Services.Mount;
 using AynThorManager.Services.Streaming;
 using AynThorManager.Services.Telemetry;
 
@@ -16,7 +15,6 @@ public partial class MainWindow : Window
     private NetworkMonitor _networkMonitor = null!;
     private StreamingService _streaming = null!;
     private ReverseStreamingService _reverseStreaming = null!;
-    private ThorMountService _thorMount = null!;
     private ISecretStore _secrets = null!;
 
     private const string HotspotSsidKey = "hotspot-ssid";
@@ -43,7 +41,6 @@ public partial class MainWindow : Window
         _networkMonitor = services.NetworkMonitor;
         _streaming = services.Streaming;
         _reverseStreaming = services.ReverseStreaming;
-        _thorMount = services.ThorMount;
         _secrets = services.Secrets;
 
         _device.StateChanged += d => Dispatcher.UIThread.Post(() => OnDeviceChanged(d));
@@ -51,10 +48,7 @@ public partial class MainWindow : Window
         _streaming.Exited += () => Dispatcher.UIThread.Post(OnScrcpyExited);
         _reverseStreaming.StateChanged += s => Dispatcher.UIThread.Post(() => OnReverseStateChanged(s));
 
-        _thorMount.StateChanged += s => Dispatcher.UIThread.Post(() => OnMountStateChanged(s));
-
         UpdateActionAvailability();
-        UpdateMountAvailability();
 
         await PrefillSavedConnectionAsync();
     }
@@ -88,18 +82,6 @@ public partial class MainWindow : Window
         try
         {
             await StopStreamingAsync();
-        }
-        catch
-        {
-        }
-
-        try
-        {
-            if (_thorMount is not null)
-            {
-                await _thorMount.UnmountAsync();
-                _thorMount.Dispose();
-            }
         }
         catch
         {

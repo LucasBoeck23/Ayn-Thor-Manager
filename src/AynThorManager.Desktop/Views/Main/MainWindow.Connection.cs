@@ -30,7 +30,6 @@ public partial class MainWindow
             StatusText.Text = "Desconectado";
             StopNetStats();
             UpdateActionAvailability();
-            UpdateMountAvailability();
             return;
         }
 
@@ -38,6 +37,5 @@ public partial class MainWindow
         StatusText.Text = $"Conectado ({device.Model})";
         StartNetStats();
         UpdateActionAvailability();
-        UpdateMountAvailability();
     }
 }
