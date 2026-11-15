@@ -15,6 +15,17 @@
     <AvaloniaResource Include="Assets/**" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <TvSenderApk>$(MSBuildThisFileDirectory)..\..\android\ThorTvSender\app\build\outputs\apk\release\app-release.apk</TvSenderApk>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="$(TvSenderApk)"
+             Condition="Exists('$(TvSenderApk)')"
+             Link="thor-tv-sender.apk"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.2.3" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />

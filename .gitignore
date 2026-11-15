@@ -83,3 +83,9 @@ local.properties
 code-quality-report.csv
 stdout.txt
 stderr.txt
+
+android/**/.gradle/
+android/**/build/
+android/**/local.properties
+
+tv-app/build/

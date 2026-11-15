@@ -4,7 +4,9 @@ using AynThorManager.Core.Interfaces;
 using AynThorManager.Desktop.Composition;
 using AynThorManager.Services.Connection;
 using AynThorManager.Services.Streaming;
+using AynThorManager.Infrastructure.Tv;
 using AynThorManager.Services.Telemetry;
+using AynThorManager.Services.Tv;
 
 namespace AynThorManager.Desktop;
 
@@ -16,6 +18,8 @@ public partial class MainWindow : Window
     private StreamingService _streaming = null!;
     private ReverseStreamingService _reverseStreaming = null!;
     private ISecretStore _secrets = null!;
+    private TvSenderService _tvSender = null!;
+    private SenderApkLocator _senderApk = null!;
 
     private const string HotspotSsidKey = "hotspot-ssid";
     private const string HotspotPasswordKey = "hotspot-password";
@@ -42,6 +46,8 @@ public partial class MainWindow : Window
         _streaming = services.Streaming;
         _reverseStreaming = services.ReverseStreaming;
         _secrets = services.Secrets;
+        _tvSender = services.TvSender;
+        _senderApk = services.SenderApk;
 
         _device.StateChanged += d => Dispatcher.UIThread.Post(() => OnDeviceChanged(d));
         _directConnection.Progress += msg => Dispatcher.UIThread.Post(() => ShowDirect(msg));

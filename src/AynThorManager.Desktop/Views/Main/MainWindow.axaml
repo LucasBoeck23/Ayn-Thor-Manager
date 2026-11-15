@@ -51,6 +51,17 @@
                     </StackPanel>
                 </Border>
 
+                <Border DockPanel.Dock="Top" Padding="12" BorderBrush="#0f3460" BorderThickness="0,0,0,1">
+                    <StackPanel>
+                        <TextBlock Text="Transmitir para a TV" FontSize="11" Foreground="#78909c" Margin="0,0,0,6" />
+                        <Button x:Name="BtnTvInstallSender" Content="📺 Instalar app da TV no Thor"
+                                Click="BtnTvInstallSender_Click"
+                                Classes="btn primary" HorizontalAlignment="Stretch" />
+                        <TextBlock x:Name="TvMessage" FontSize="11" Foreground="#78909c"
+                                   Margin="0,4,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
                 <DockPanel>
                     <Border DockPanel.Dock="Top" x:Name="NetStatsPanel" Padding="8,6"
                             BorderBrush="#0f3460" BorderThickness="0,0,0,1" IsVisible="False">
