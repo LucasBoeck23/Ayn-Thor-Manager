@@ -50,6 +50,7 @@ constexpr size_t kBytesPerSample = 2;
 constexpr int kAudioNotOpen = -3;
 constexpr int kAudioOutOfOrder = -4;
 constexpr char kPcmMimeType[] = "audio/webm; codecs=\"pcm\"";
+constexpr Seconds kVideoPacketDuration{3.0};
 
 void NotifyState(int state, int detail) {
   EM_ASM({
@@ -93,7 +94,6 @@ class Player final : public ElementaryMediaStreamSourceListener,
         width_(width),
         height_(height),
         frame_rate_(frame_rate == 0 ? 30 : frame_rate),
-        frame_duration_(1.0 / static_cast<double>(frame_rate_)),
         audio_rate_(audio_rate),
         audio_channels_(audio_channels) {}
 
@@ -131,14 +131,14 @@ class Player final : public ElementaryMediaStreamSourceListener,
     ElementaryMediaPacket packet{
         pts,
         pts,
-        frame_duration_,
+        kVideoPacketDuration,
         is_key,
         size,
         data,
-        width_,
-        height_,
-        frame_rate_,
-        1,
+        0,
+        0,
+        0,
+        0,
         session_id_,
     };
     auto appended = track_.AppendPacketAsync(packet);
@@ -266,7 +266,6 @@ class Player final : public ElementaryMediaStreamSourceListener,
   uint32_t width_;
   uint32_t height_;
   uint32_t frame_rate_;
-  Seconds frame_duration_;
   SessionId session_id_ = 0;
   Seconds last_pts_{0};
   bool has_last_pts_ = false;

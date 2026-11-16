@@ -190,6 +190,40 @@
     return Math.round((lastPtsSeconds - currentSeconds) * 1000);
   }
 
+  var STUCK_EXCESS_MS = 4000;
+
+  function createStuckWatch(options) {
+    var settings = options || {};
+    var limitMs = settings.limitMs || STUCK_EXCESS_MS;
+    var floorMs = null;
+    var stuckSince = null;
+
+    function update(staleMs, nowMs) {
+      if (typeof staleMs !== 'number') {
+        return;
+      }
+      if (floorMs === null || staleMs < floorMs) {
+        floorMs = staleMs;
+      }
+      if (staleMs - floorMs <= limitMs) {
+        stuckSince = null;
+      } else if (stuckSince === null) {
+        stuckSince = nowMs;
+      }
+    }
+
+    function stuckForMs(nowMs) {
+      return stuckSince === null ? 0 : nowMs - stuckSince;
+    }
+
+    function reset() {
+      floorMs = null;
+      stuckSince = null;
+    }
+
+    return { update: update, stuckForMs: stuckForMs, reset: reset };
+  }
+
   function describeGamepads(list) {
     var pads = [];
     for (var index = 0; list && index < list.length; index++) {
@@ -254,6 +288,7 @@
     usableAudio: usableAudio,
     createPacketRing: createPacketRing,
     playbackLag: playbackLag,
+    createStuckWatch: createStuckWatch,
     describeGamepads: describeGamepads,
     sameAudio: sameAudio,
     candidateHosts: candidateHosts,
