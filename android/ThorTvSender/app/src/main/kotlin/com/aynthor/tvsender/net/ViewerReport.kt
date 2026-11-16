@@ -1,7 +1,14 @@
 package com.aynthor.tvsender.net
 
 class ViewerReport(val summary: String, val details: String) {
+    fun isBehind(): Boolean = (arrivalAverageMillis() ?: 0.0) > BEHIND_ARRIVAL_MILLIS
+
+    private fun arrivalAverageMillis(): Double? =
+        ARRIVAL_AVERAGE.find(details)?.groupValues?.get(1)?.toDoubleOrNull()
+
     companion object {
+        const val BEHIND_ARRIVAL_MILLIS = 250.0
+        private val ARRIVAL_AVERAGE = Regex(""""arrival":\{"average":(-?\d+(?:\.\d+)?)""")
         const val MAX_REPORT_BYTES = 16 * 1024
         const val MAX_SUMMARY_CHARS = 240
 

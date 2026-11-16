@@ -170,9 +170,9 @@ class ScreenEncoder(
     }
 
     companion object {
-        const val DEFAULT_BITRATE = 12_000_000
+        const val DEFAULT_BITRATE = 8_000_000
         const val DEFAULT_FRAME_RATE = 60
-        const val DEFAULT_KEY_FRAME_INTERVAL_SECONDS = 4
+        const val DEFAULT_KEY_FRAME_INTERVAL_SECONDS = 10
         private const val KEY_MAX_FPS_TO_ENCODER = "max-fps-to-encoder"
         private const val DISPLAY_NAME = "ThorTvSender"
         private const val DEQUEUE_TIMEOUT_MICROS = 100_000L

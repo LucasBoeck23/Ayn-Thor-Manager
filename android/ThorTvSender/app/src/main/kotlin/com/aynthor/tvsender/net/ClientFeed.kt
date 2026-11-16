@@ -110,7 +110,7 @@ class ClientFeed(
     }
 
     companion object {
-        const val DEFAULT_MAX_BACKLOG_MICROS = 100_000L
+        const val DEFAULT_MAX_BACKLOG_MICROS = 400_000L
         const val DEFAULT_MAX_QUEUED_AUDIO = 10
         private const val POLL_MILLIS = 200L
     }

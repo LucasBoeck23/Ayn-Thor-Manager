@@ -211,7 +211,7 @@ class StreamServer(
         respond(output, 200, "text/plain; charset=utf-8", (listener.onTune(request.query) + "\n").toByteArray(Charsets.UTF_8))
     }
 
-    private fun diagnosticsText(): String {
+    fun diagnosticsText(): String {
         val sender = buildString {
             appendLine("Thor")
             listener.senderDiagnostics().takeIf { it.isNotBlank() }?.let { appendLine(it.trim()) }

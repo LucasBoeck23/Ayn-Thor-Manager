@@ -26,12 +26,17 @@ import com.aynthor.tvsender.net.TvControl
 import com.aynthor.tvsender.net.ViewerReport
 import com.aynthor.tvsender.rtc.SignalMessages
 import com.aynthor.tvsender.rtc.WebRtcStreamer
+import com.aynthor.tvsender.state.DiagnosticsLog
 import com.aynthor.tvsender.state.MirrorSnapshot
 import com.aynthor.tvsender.state.MirrorState
 import com.aynthor.tvsender.ui.MainActivity
 import com.aynthor.tvsender.video.BitrateController
 import com.aynthor.tvsender.video.ThroughputMeter
 import com.aynthor.tvsender.video.VideoSize
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmAudioStreamer.Sink {
@@ -45,6 +50,8 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
     private var capture: Capture? = null
     private var rtcActive = false
     private var pcmAudio: PcmAudioStreamer? = null
+    private var diagnosticsLog: DiagnosticsLog? = null
+    private var diagnosticsTimer: ScheduledExecutorService? = null
 
     @Volatile
     private var audioStatus: String? = null
@@ -79,6 +86,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
     }
 
     override fun onClientsChanged(count: Int) {
+        logEvent("TVs conectadas: $count")
         state.update { it.copy(clients = count, tvReport = if (count == 0) null else it.tvReport) }
         refreshNotification()
         mainThread.post { selectVideoPath() }
@@ -87,6 +95,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
     override fun onViewerReport(report: ViewerReport) {
         val warning = WifiClientCheck.warning(this)
         state.update { it.copy(tvReport = report.summary, sender = senderDiagnostics(), wifiWarning = warning) }
+        if (report.isBehind()) applyBitrate(bitrate.onCongestion(System.currentTimeMillis()))
     }
 
     override fun senderDiagnostics(): String = buildString {
@@ -137,6 +146,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
         val activeServer = server ?: return
         val now = System.currentTimeMillis()
         throughput.record(message.size, now)
+        if (isKeyFrame) bitrate.onKeyFrame(now)
         activeServer.publishFrame(message, isKeyFrame)
         val backlog = activeServer.maxBacklogMicros() ?: return
         applyBitrate(bitrate.onBacklog(backlog, now, throughput.bitsPerSecond(now)))
@@ -157,6 +167,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
     private fun endCapture(reason: String?) {
         val ended = capture ?: return
         capture = null
+        logEvent("captura encerrada: ${reason ?: "normal"}")
         if (rtcActive) webRtc?.stopCapture()
         rtcActive = false
         closeMseEncoder()
@@ -204,6 +215,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
         } catch (error: Exception) {
             "sem audio: ${error.message}"
         }
+        logEvent(audioStatus ?: "audio sem estado")
     }
 
     override fun onAudioConfig(message: ByteArray) {
@@ -243,6 +255,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
         try {
             newServer.start()
             server = newServer
+            startDiagnosticsLog()
             state.update { it.copy(listening = true, error = null) }
         } catch (error: Exception) {
             state.update { it.copy(listening = false, error = "Nao foi possivel abrir a porta ${StreamServer.DEFAULT_PORT}: ${error.message}") }
@@ -269,7 +282,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
                 ?: throw IllegalStateException("o sistema recusou a permissao de captura")
             val metrics = resources.displayMetrics
             val (screenWidth, screenHeight) = physicalScreenSize()
-            val size = VideoSize.landscape(screenWidth, screenHeight)
+            val size = VideoSize.landscape(screenWidth, screenHeight, VideoSize.TV_MAX_LONG_SIDE)
             projection.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
@@ -280,6 +293,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
             )
             capture = Capture(projection, size, metrics.densityDpi, screenWidth, screenHeight)
             videoSize = size
+            logEvent("captura iniciada ${size.width}x${size.height}")
             selectVideoPath()
             state.update { it.copy(capturing = true, error = null) }
         } catch (error: Exception) {
@@ -326,10 +340,42 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
         webRtc?.release()
         webRtc = null
         closeMseEncoder()
+        stopDiagnosticsLog()
         server?.stop()
         server = null
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
+    }
+
+    private fun startDiagnosticsLog() {
+        if (diagnosticsTimer != null) return
+        val directory = getExternalFilesDir(null) ?: filesDir
+        diagnosticsLog = DiagnosticsLog(File(directory, DiagnosticsLog.FILE_NAME)).also { it.append("evento: servico armado") }
+        diagnosticsTimer = Executors.newSingleThreadScheduledExecutor().also {
+            it.scheduleWithFixedDelay(
+                { runCatching { writeDiagnostics() } },
+                DIAGNOSTICS_INTERVAL_MILLIS,
+                DIAGNOSTICS_INTERVAL_MILLIS,
+                TimeUnit.MILLISECONDS,
+            )
+        }
+    }
+
+    private fun writeDiagnostics() {
+        val activeServer = server ?: return
+        if (videoSize == null && activeServer.clientCount == 0) return
+        diagnosticsLog?.append(activeServer.diagnosticsText())
+    }
+
+    private fun stopDiagnosticsLog() {
+        diagnosticsTimer?.shutdownNow()
+        diagnosticsTimer = null
+        diagnosticsLog?.append("evento: servico encerrado")
+        diagnosticsLog = null
+    }
+
+    private fun logEvent(text: String) {
+        diagnosticsLog?.append("evento: $text")
     }
 
     private fun acquireWakeLock() {
@@ -390,6 +436,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
         const val EXTRA_PROJECTION_DATA = "projection_data"
         private const val CHANNEL_ID = "mirror"
         private const val NOTIFICATION_ID = 1
+        private const val DIAGNOSTICS_INTERVAL_MILLIS = 5000L
 
         fun arm(context: Context) = start(context, Intent(context, MirrorService::class.java).setAction(ACTION_ARM))
 

@@ -10,10 +10,16 @@ class BitrateController(
 
     private var lastDecreaseMillis: Long? = null
     private var calmSinceMillis: Long? = null
+    private var keyFrameGraceUntilMillis = 0L
 
     fun onCongestion(nowMillis: Long): Int? = decrease(nowMillis)
 
+    fun onKeyFrame(nowMillis: Long) {
+        keyFrameGraceUntilMillis = nowMillis + KEY_FRAME_GRACE_MILLIS
+    }
+
     fun onBacklog(backlogMicros: Long, nowMillis: Long, measuredBps: Long? = null): Int? {
+        if (nowMillis < keyFrameGraceUntilMillis) return null
         if (backlogMicros >= HIGH_BACKLOG_MICROS) return decrease(nowMillis)
         if (backlogMicros > LOW_BACKLOG_MICROS || isUnderused(measuredBps)) {
             calmSinceMillis = null
@@ -43,9 +49,9 @@ class BitrateController(
     }
 
     companion object {
-        const val MIN_BPS = 6_000_000
-        const val MAX_BPS = 16_000_000
-        const val START_BPS = 12_000_000
+        const val MIN_BPS = 4_000_000
+        const val MAX_BPS = 12_000_000
+        const val START_BPS = 8_000_000
         const val MIN_USAGE_BEFORE_INCREASE = 0.6
         const val HIGH_BACKLOG_MICROS = 40_000L
         const val LOW_BACKLOG_MICROS = 15_000L
@@ -53,5 +59,6 @@ class BitrateController(
         const val DECREASE_COOLDOWN_MILLIS = 500L
         const val INCREASE_STEP_BPS = 1_000_000
         const val DECREASE_FACTOR = 0.7
+        const val KEY_FRAME_GRACE_MILLIS = 800L
     }
 }

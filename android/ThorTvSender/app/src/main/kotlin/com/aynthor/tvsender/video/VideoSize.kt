@@ -4,6 +4,7 @@ data class VideoSize(val width: Int, val height: Int) {
     companion object {
         const val ALIGNMENT = 8
         const val DEFAULT_MAX_LONG_SIDE = 1920
+        const val TV_MAX_LONG_SIDE = 1920
 
         fun landscape(sourceWidth: Int, sourceHeight: Int, maxLongSide: Int = DEFAULT_MAX_LONG_SIDE): VideoSize =
             fit(maxOf(sourceWidth, sourceHeight), minOf(sourceWidth, sourceHeight), maxLongSide)
