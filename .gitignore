@@ -68,24 +68,19 @@ TestResults/
 
 # Published output
 publish/
-publish-desktop/
+artifacts/
 
-# Gradle (Android companion)
-mobile/**/build/
-mobile/**/.gradle/
+# Gradle (src/mobile)
+src/mobile/**/.gradle/
+src/mobile/**/.kotlin/
+src/mobile/**/build/
 local.properties
 
-# APK binary (checked into repo for easy install)
-# Stored at: mobile/ayn-thor-link/release/ayn-thor-link.apk
+# Tizen (src/tv/tizen)
+src/tv/tizen/build/
 
 # Misc
 *.cache
 code-quality-report.csv
 stdout.txt
 stderr.txt
-
-android/**/.gradle/
-android/**/build/
-android/**/local.properties
-
-tv-app/build/

@@ -1,12 +1,12 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/AynThorManager.Core/AynThorManager.Core.csproj" />
-    <Project Path="src/AynThorManager.Desktop/AynThorManager.Desktop.csproj" />
-    <Project Path="src/AynThorManager.Infrastructure/AynThorManager.Infrastructure.csproj" />
-    <Project Path="src/AynThorManager.Services/AynThorManager.Services.csproj" />
+    <Project Path="src/desktop/AynThorManager.Core/AynThorManager.Core.csproj" />
+    <Project Path="src/desktop/AynThorManager.Desktop/AynThorManager.Desktop.csproj" />
+    <Project Path="src/desktop/AynThorManager.Infrastructure/AynThorManager.Infrastructure.csproj" />
+    <Project Path="src/desktop/AynThorManager.Services/AynThorManager.Services.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/AynThorManager.Infrastructure.Tests/AynThorManager.Infrastructure.Tests.csproj" />
-    <Project Path="tests/AynThorManager.Services.Tests/AynThorManager.Services.Tests.csproj" />
+    <Project Path="tests/desktop/AynThorManager.Infrastructure.Tests/AynThorManager.Infrastructure.Tests.csproj" />
+    <Project Path="tests/desktop/AynThorManager.Services.Tests/AynThorManager.Services.Tests.csproj" />
   </Folder>
 </Solution>

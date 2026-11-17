@@ -35,7 +35,7 @@ Windows (PowerShell):
 Ou direto pelo SDK, em qualquer sistema:
 
 ```bash
-dotnet run --project src/AynThorManager.Desktop
+dotnet run --project src/desktop/AynThorManager.Desktop
 ```
 
 ## Espelhamento de tela (scrcpy embutido)
