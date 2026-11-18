@@ -24,7 +24,6 @@ class MainActivity : Activity() {
     private lateinit var warningView: TextView
     private lateinit var captureButton: Button
     private lateinit var stopButton: Button
-    private lateinit var statsButton: Button
 
     private val state = MirrorState.shared
     private val listener = MirrorState.Listener { snapshot -> runOnUiThread { render(snapshot) } }
@@ -88,8 +87,6 @@ class MainActivity : Activity() {
         warningView.text = snapshot.wifiWarning ?: ""
         warningView.visibility = if (snapshot.wifiWarning == null) View.GONE else View.VISIBLE
         captureButton.isEnabled = snapshot.listening && !snapshot.capturing
-        statsButton.isEnabled = snapshot.listening
-        statsButton.text = if (snapshot.tvStatsVisible) HIDE_STATS_LABEL else SHOW_STATS_LABEL
         stopButton.isEnabled = snapshot.listening
         autoPromptWhenTvArrives(snapshot)
     }
@@ -135,9 +132,8 @@ class MainActivity : Activity() {
         root.addView(addressView)
 
         captureButton = button("Transmitir agora") { requestCapture() }
-        statsButton = button(SHOW_STATS_LABEL) { MirrorService.toggleTvStats(this) }
         stopButton = button("Parar") { MirrorService.stop(this) }
-        listOf(captureButton, statsButton, stopButton).forEach(root::addView)
+        listOf(captureButton, stopButton).forEach(root::addView)
         return root
     }
 
@@ -159,8 +155,6 @@ class MainActivity : Activity() {
 
     companion object {
         const val EXTRA_AUTO_START = "auto_start"
-        private const val SHOW_STATS_LABEL = "Mostrar dados na TV"
-        private const val HIDE_STATS_LABEL = "Esconder dados da TV"
         private const val REQUEST_CAPTURE = 1001
         private const val REQUEST_PERMISSIONS = 1002
         private val BACKGROUND = Color.parseColor("#1A1A2E")

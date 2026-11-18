@@ -1,8 +1,6 @@
 #include <emscripten.h>
 
-#include <chrono>
 #include <cstdint>
-#include <cstring>
 #include <memory>
 #include <string>
 
@@ -11,29 +9,14 @@
 #include "samsung/wasm/elementary_media_packet.h"
 #include "samsung/wasm/elementary_media_stream_source.h"
 #include "samsung/wasm/elementary_media_stream_source_listener.h"
-#include "samsung/wasm/elementary_media_track.h"
 #include "samsung/wasm/elementary_media_track_listener.h"
 #include "samsung/wasm/elementary_audio_track_config.h"
 #include "samsung/wasm/elementary_video_track_config.h"
-#include "samsung/wasm/emss_version_info.h"
 
 namespace {
 
-using samsung::html::HTMLMediaElement;
-using samsung::html::HTMLMediaElementListener;
-using samsung::wasm::ChannelLayout;
-using samsung::wasm::ElementaryAudioTrackConfig;
-using samsung::wasm::ElementaryMediaPacket;
-using samsung::wasm::ElementaryMediaStreamSource;
-using samsung::wasm::ElementaryMediaStreamSourceListener;
-using samsung::wasm::ElementaryMediaTrack;
-using samsung::wasm::ElementaryMediaTrackListener;
-using samsung::wasm::ElementaryVideoTrackConfig;
-using samsung::wasm::EmssVersionInfo;
-using samsung::wasm::OperationResult;
-using samsung::wasm::SampleFormat;
-using samsung::wasm::Seconds;
-using samsung::wasm::SessionId;
+using namespace samsung::html;
+using namespace samsung::wasm;
 
 constexpr int kCapabilityEmss = 1;
 constexpr int kCapabilityUltraLowLatency = 2;
@@ -53,11 +36,7 @@ constexpr char kPcmMimeType[] = "audio/webm; codecs=\"pcm\"";
 constexpr Seconds kVideoPacketDuration{3.0};
 
 void NotifyState(int state, int detail) {
-  EM_ASM({
-    if (Module.onPlayerState) {
-      Module.onPlayerState($0, $1);
-    }
-  }, state, detail);
+  EM_ASM({ Module.onPlayerState($0, $1); }, state, detail);
 }
 
 class AudioTrackState final : public ElementaryMediaTrackListener {
@@ -93,7 +72,7 @@ class Player final : public ElementaryMediaStreamSourceListener,
         mime_type_(std::move(mime_type)),
         width_(width),
         height_(height),
-        frame_rate_(frame_rate == 0 ? 30 : frame_rate),
+        frame_rate_(frame_rate),
         audio_rate_(audio_rate),
         audio_channels_(audio_channels) {}
 
@@ -118,9 +97,6 @@ class Player final : public ElementaryMediaStreamSourceListener,
   }
 
   int Append(const uint8_t* data, size_t size, double pts_seconds, bool is_key) {
-    if (state_ != kStateReady) {
-      return -1;
-    }
     if (waiting_for_key_ && !is_key) {
       return -2;
     }
@@ -153,7 +129,7 @@ class Player final : public ElementaryMediaStreamSourceListener,
   }
 
   int AppendAudio(const uint8_t* data, size_t size, double pts_seconds) {
-    if (state_ != kStateReady || !audio_added_ || !audio_state_.is_open()) {
+    if (!audio_added_ || !audio_state_.is_open()) {
       return kAudioNotOpen;
     }
     Seconds pts(pts_seconds);
@@ -239,7 +215,7 @@ class Player final : public ElementaryMediaStreamSourceListener,
 
  private:
   void AddAudioTrack() {
-    if (audio_rate_ == 0 || audio_channels_ == 0 || audio_added_) {
+    if (audio_rate_ == 0) {
       return;
     }
     const ChannelLayout layout = audio_channels_ == 1 ? ChannelLayout::kMono : ChannelLayout::kStereo;
@@ -308,22 +284,16 @@ EMSCRIPTEN_KEEPALIVE int thor_start(const char* element_id,
   g_player = std::make_unique<Player>(element_id, mime_type, static_cast<uint32_t>(width),
                                       static_cast<uint32_t>(height),
                                       static_cast<uint32_t>(frame_rate),
-                                      static_cast<uint32_t>(audio_rate < 0 ? 0 : audio_rate),
-                                      static_cast<uint32_t>(audio_channels < 0 ? 0 : audio_channels));
+                                      static_cast<uint32_t>(audio_rate),
+                                      static_cast<uint32_t>(audio_channels));
   return g_player->Start() ? 0 : -1;
 }
 
 EMSCRIPTEN_KEEPALIVE int thor_append_audio(const uint8_t* data, int size, double pts_seconds) {
-  if (!g_player || size <= 0) {
-    return -1;
-  }
   return g_player->AppendAudio(data, static_cast<size_t>(size), pts_seconds);
 }
 
 EMSCRIPTEN_KEEPALIVE int thor_append(const uint8_t* data, int size, double pts_seconds, int is_key) {
-  if (!g_player || size <= 0) {
-    return -1;
-  }
   return g_player->Append(data, static_cast<size_t>(size), pts_seconds, is_key != 0);
 }
 

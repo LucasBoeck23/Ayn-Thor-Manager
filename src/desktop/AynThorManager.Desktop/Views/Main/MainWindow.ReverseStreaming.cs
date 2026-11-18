@@ -65,30 +65,9 @@ public partial class MainWindow
     {
         if (_reverseStreaming.IsRunning) return;
 
-        if (!_device.IsConnected)
-        {
-            StreamStatus.Text = "Conecte o Thor para usar o PC no Thor.";
-            StreamStatus.Foreground = DangerBrush;
-            return;
-        }
-
-        if (_streaming.IsRunning)
-            _streaming.Stop();
-
         BtnStream.IsEnabled = false;
         StreamStatus.Text = "Verificando pré-requisitos...";
         StreamStatus.Foreground = SecondaryBrush;
-
-        var blockingMissing = await RefreshPrerequisitesAsync();
-        if (blockingMissing > 0)
-        {
-            BtnStream.IsEnabled = true;
-            StreamStatus.Text = "Pré-requisitos pendentes";
-            StreamStatus.Foreground = DangerBrush;
-            return;
-        }
-
-        SetPrereqPanelVisible(false);
 
         var result = await _reverseStreaming.StartAsync();
         BtnStream.IsEnabled = true;
@@ -109,6 +88,7 @@ public partial class MainWindow
             return;
         }
 
+        SetPrereqPanelVisible(false);
         BtnStream.IsVisible = false;
         BtnStopStream.IsVisible = true;
         BtnSunshineWebUi.IsVisible = true;
@@ -118,7 +98,7 @@ public partial class MainWindow
 
     private readonly ObservableCollection<PrereqItem> _prereqItems = [];
 
-    private async Task<int> RefreshPrerequisitesAsync()
+    private async Task RefreshPrerequisitesAsync()
     {
         if (!ReferenceEquals(PrereqList.ItemsSource, _prereqItems))
             PrereqList.ItemsSource = _prereqItems;
@@ -137,8 +117,6 @@ public partial class MainWindow
         SetPrereqPanelVisible(show);
 
         ShowWarnings(warnings);
-
-        return blocking.Count;
     }
 
     private void ShowWarnings(IReadOnlyList<Prerequisite> warnings)
@@ -176,9 +154,7 @@ public partial class MainWindow
 
     private async Task OpenUrlAsync(string url)
     {
-        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri))
-            return;
-
+        var uri = new Uri(url);
         try
         {
             var launcher = TopLevel.GetTopLevel(this)?.Launcher;

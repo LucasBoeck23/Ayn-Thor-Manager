@@ -1,6 +1,5 @@
 using AynThorManager.Core.Interfaces;
 using AynThorManager.Core.Models;
-using AynThorManager.Core.Validators;
 using Microsoft.Extensions.Logging;
 
 namespace AynThorManager.Services.Connection;
@@ -11,7 +10,6 @@ public sealed class DeviceConnection(
     TimeSpan? pollInterval = null)
 {
     private const int DefaultAdbPort = 5555;
-    private const int CompanionPort = 7100;
     private const int ReadyPollAttempts = 6;
     private static readonly TimeSpan QuickTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
@@ -48,39 +46,21 @@ public sealed class DeviceConnection(
         if (!usb.IsReady)
             return Fail("USB_NOT_READY", $"O Thor via USB não está pronto (estado: {usb.State}).");
 
-        var tcpip = await RawAsync($"-s {usb.Serial} tcpip {DefaultAdbPort}", QuickTimeout, ct);
-        if (!tcpip.IsSuccess || tcpip.Value!.ExitCode != 0)
-        {
-            var detail = tcpip.Value is null ? tcpip.Error?.Message : tcpip.Value.StandardError.Trim();
-            return Fail("TCPIP_FAILED", $"Não foi possível preparar o modo sem fio: {detail}");
-        }
+        var tcpip = RequireSuccess(await RawAsync($"-s {usb.Serial} tcpip {DefaultAdbPort}", QuickTimeout, ct), null);
+        if (!tcpip.IsSuccess)
+            return Fail("TCPIP_FAILED", $"Não foi possível preparar o modo sem fio: {tcpip.Error!.Message}");
 
         logger.LogInformation("Thor {Serial} switched to tcpip:{Port}", usb.Serial, DefaultAdbPort);
         return Result<ThorDevice>.Success(new ThorDevice(usb.Serial, DeviceTransport.Usb, usb.Model?.Replace('_', ' ') ?? "Android"));
     }
 
-    public async Task<Result<ThorDevice>> ConnectAsync(string address, CancellationToken ct)
+    public async Task<Result<ThorDevice>> ConnectAsync(string target, CancellationToken ct)
     {
-        var target = (address ?? "").Trim();
-        if (target.Length == 0)
-            return Fail("INVALID_ADDRESS", "Endereço do Thor não informado pela descoberta.");
-
-        if (!target.Contains(':'))
-            target += $":{DefaultAdbPort}";
-
-        var validation = IpAddressValidator.Validate(target);
-        if (!validation.IsSuccess)
-            return Fail(validation.Error!);
-
-        if (target.EndsWith($":{CompanionPort}"))
-            return Fail("COMPANION_PORT",
-                "A porta 7100 é do Ayn Thor Link, não do ADB.");
-
         var connect = await RawAsync($"connect {target}", ConnectTimeout, ct);
-        if (!connect.IsSuccess || connect.Value is null)
+        if (!connect.IsSuccess)
             return Fail("CONNECTION_FAILED", $"Não foi possível conectar em {target}.");
 
-        var connectResult = connect.Value;
+        var connectResult = connect.Value!;
         if (IsExecutorTimeout(connectResult))
             return Fail("TIMEOUT", $"O Thor não respondeu em {target}. Confira se ele está na mesma rede e com a tela ligada.");
 
@@ -125,6 +105,30 @@ public sealed class DeviceConnection(
         }
 
         return result;
+    }
+
+    public async Task<Result<CommandResult>> RunCheckedAsync(
+        string arguments, TimeSpan timeout, CancellationToken ct, string? expectedOutput = null) =>
+        RequireSuccess(await RunAsync(arguments, timeout, ct), expectedOutput);
+
+    private static Result<CommandResult> RequireSuccess(Result<CommandResult> result, string? expectedOutput)
+    {
+        if (!result.IsSuccess)
+            return result;
+
+        var output = result.Value!;
+        var succeeded = output.Success
+            && (expectedOutput is null || output.StandardOutput.Contains(expectedOutput, StringComparison.OrdinalIgnoreCase));
+        return succeeded
+            ? result
+            : Result<CommandResult>.Failure(new Error("COMMAND_FAILED", FirstLine(output.StandardError, output.StandardOutput)));
+    }
+
+    private static string FirstLine(string primary, string fallback)
+    {
+        var text = string.IsNullOrWhiteSpace(primary) ? fallback : primary;
+        return text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault() ?? "erro desconhecido";
     }
 
     private static bool IsExecutorTimeout(CommandResult result) =>
@@ -178,6 +182,5 @@ public sealed class DeviceConnection(
         StateChanged?.Invoke(null);
     }
 
-    private static Result<ThorDevice> Fail(Error error) => Result<ThorDevice>.Failure(error);
-    private static Result<ThorDevice> Fail(string code, string message) => Fail(new Error(code, message));
+    private static Result<ThorDevice> Fail(string code, string message) => Result<ThorDevice>.Failure(new Error(code, message));
 }

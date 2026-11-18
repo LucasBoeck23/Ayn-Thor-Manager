@@ -20,24 +20,22 @@ public sealed class WifiConnectionService : IWifiConnection
         await RunAsync("nmcli", new[] { "device", "wifi", "rescan" }, ct);
         await Task.Delay(TimeSpan.FromSeconds(3), ct);
 
-        var add = await RunAsync("nmcli",
-            new[] { "connection", "add", "type", "wifi",
-                    "con-name", ProfileName, "ifname", iface, "ssid", ssid },
-            ct);
-        if (add.ExitCode != 0)
-            return (false, null, $"Falha ao preparar a conexão: {Detail(add)}");
+        var steps = new (string[] Args, string Failure)[]
+        {
+            (["connection", "add", "type", "wifi", "con-name", ProfileName, "ifname", iface, "ssid", ssid],
+                "Falha ao preparar a conexão"),
+            (["connection", "modify", ProfileName,
+                "802-11-wireless-security.key-mgmt", "wpa-psk", "802-11-wireless-security.psk", password],
+                "Falha ao configurar a senha"),
+            (["connection", "up", ProfileName], $"Não foi possível conectar à rede \"{ssid}\""),
+        };
 
-        var modify = await RunAsync("nmcli",
-            new[] { "connection", "modify", ProfileName,
-                    "802-11-wireless-security.key-mgmt", "wpa-psk",
-                    "802-11-wireless-security.psk", password },
-            ct);
-        if (modify.ExitCode != 0)
-            return (false, null, $"Falha ao configurar a senha: {Detail(modify)}");
-
-        var up = await RunAsync("nmcli", new[] { "connection", "up", ProfileName }, ct);
-        if (up.ExitCode != 0)
-            return (false, null, $"Não foi possível conectar à rede \"{ssid}\": {Detail(up)}");
+        foreach (var (args, failure) in steps)
+        {
+            var step = await RunAsync("nmcli", args, ct);
+            if (step.ExitCode != 0)
+                return (false, null, $"{failure}: {Detail(step)}");
+        }
 
         var ip = await GetGatewayAsync(iface, ct);
         if (ip is null)

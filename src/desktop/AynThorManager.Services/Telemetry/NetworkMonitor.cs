@@ -37,23 +37,19 @@ public sealed partial class NetworkMonitor(
 
     private async Task<int?> PingAsync(CancellationToken ct)
     {
-        if (!device.IsConnected)
-            return null;
-
         var sw = Stopwatch.StartNew();
-        var ping = await device.RunAsync("shell echo ok", PingTimeout, ct);
+        var ping = await device.RunCheckedAsync("shell echo ok", PingTimeout, ct);
         sw.Stop();
-
-        return ping.IsSuccess && ping.Value!.Success ? (int)sw.ElapsedMilliseconds : null;
+        return ping.IsSuccess ? (int)sw.ElapsedMilliseconds : null;
     }
 
     private async Task<(int? Rssi, int? Freq)> ReadWifiAsync(CancellationToken ct)
     {
         var wifi = await device.RunAsync("shell dumpsys wifi | grep -m1 \"rssi=\"", PingTimeout, ct);
-        if (!wifi.IsSuccess || string.IsNullOrWhiteSpace(wifi.Value!.StandardOutput))
+        if (!wifi.IsSuccess)
             return (null, null);
 
-        var output = wifi.Value.StandardOutput;
+        var output = wifi.Value!.StandardOutput;
 
         int? freq = FrequencyRegex().Match(output) is { Success: true } f
             ? int.Parse(f.Groups[1].Value)

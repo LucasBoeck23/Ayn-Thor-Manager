@@ -17,45 +17,31 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.view.Display
-import com.aynthor.tvsender.capture.GameAudioCapture
 import com.aynthor.tvsender.capture.PcmAudioStreamer
 import com.aynthor.tvsender.capture.ScreenEncoder
 import com.aynthor.tvsender.net.StreamServer
-import com.aynthor.tvsender.net.TvControl
 import com.aynthor.tvsender.net.ViewerReport
 import com.aynthor.tvsender.state.MirrorSnapshot
 import com.aynthor.tvsender.state.MirrorState
 import com.aynthor.tvsender.ui.MainActivity
 import com.aynthor.tvsender.video.VideoSize
-import kotlin.concurrent.thread
 
 class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmAudioStreamer.Sink {
     private val state = MirrorState.shared
-    private var server: StreamServer? = null
-    private var encoder: ScreenEncoder? = null
+    private val server = StreamServer(StreamServer.DEFAULT_PORT, this)
+    private var serverRunning = false
     private val mainThread = Handler(Looper.getMainLooper())
-    private var capture: Capture? = null
-    private var pcmAudio: PcmAudioStreamer? = null
-
-    @Volatile
-    private var audioStatus: String? = null
-
-    private class Capture(
-        val projection: MediaProjection,
-        val size: VideoSize,
-        val densityDpi: Int,
-    )
     private var wakeLock: PowerManager.WakeLock? = null
+    private val lid by lazy { LidBehavior(this) }
 
     @Volatile
-    private var videoSize: VideoSize? = null
+    private var session: CaptureSession? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START_CAPTURE -> startCapture(intent)
-            ACTION_TOGGLE_TV_STATS -> toggleTvStats()
             ACTION_STOP -> shutDown()
             else -> arm()
         }
@@ -78,26 +64,26 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
     }
 
     override fun senderDiagnostics(): String = buildString {
-        val size = videoSize
-        if (size == null) {
+        val current = session
+        if (current == null) {
             append("sem captura")
         } else {
-            append("video ${size.width}x${size.height} ${ScreenEncoder.DEFAULT_FRAME_RATE} fps, bitrate ${ScreenEncoder.DEFAULT_BITRATE / 1000} kbps")
-            if (encoder != null) audioStatus?.let { append("\n$it") }
+            append("video ${current.size.width}x${current.size.height} ${ScreenEncoder.DEFAULT_FRAME_RATE} fps, bitrate ${ScreenEncoder.DEFAULT_BITRATE / 1000} kbps")
+            append("\n${current.audioStatus}")
         }
         WifiClientCheck.warning(this@MirrorService)?.let { append("\nAVISO: $it") }
     }
 
     override fun onKeyFrameRequested() {
-        encoder?.requestKeyFrame()
+        session?.requestKeyFrame()
     }
 
     override fun onConfig(message: ByteArray) {
-        server?.publishConfig(message)
+        server.publishConfig(message)
     }
 
     override fun onFrame(message: ByteArray, isKeyFrame: Boolean) {
-        server?.publishFrame(message, isKeyFrame)
+        server.publishFrame(message, isKeyFrame)
     }
 
     override fun onStopped(reason: String?) {
@@ -105,65 +91,34 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
     }
 
     private fun endCapture(reason: String?) {
-        val ended = capture ?: return
-        capture = null
-        closeEncoder()
-        videoSize = null
+        val ended = session ?: return
+        session = null
+        lid.restore()
+        ended.close()
+        server.clearAudio()
         runCatching { ended.projection.stop() }
         state.update { it.copy(capturing = false, error = reason) }
         refreshNotification()
     }
 
-    private fun closeEncoder() {
-        encoder?.close()
-        encoder = null
-        pcmAudio?.stop()
-        pcmAudio = null
-        server?.clearAudio()
-    }
-
-    private fun startPcmAudio(current: Capture) {
-        val streamer = PcmAudioStreamer(current.projection, this)
-        audioStatus = try {
-            streamer.start()
-            pcmAudio = streamer
-            "audio PCM ${GameAudioCapture.SAMPLE_RATE / 1000} kHz estereo"
-        } catch (error: Exception) {
-            "sem audio: ${error.message}"
-        }
-    }
-
     override fun onAudioConfig(message: ByteArray) {
-        server?.publishAudioConfig(message)
+        server.publishAudioConfig(message)
     }
 
     override fun onAudio(message: ByteArray) {
-        server?.publishAudio(message)
-    }
-
-    private fun startEncoder(current: Capture) {
-        startPcmAudio(current)
-        val newEncoder = ScreenEncoder(
-            current.projection,
-            current.size,
-            current.densityDpi,
-            ScreenEncoder.EncoderSettings(),
-            this,
-        )
-        newEncoder.start()
-        encoder = newEncoder
+        server.publishAudio(message)
     }
 
     private fun arm() {
         enterForeground(capturing = false)
         acquireWakeLock()
+        if (session == null) lid.restore()
         val warning = WifiClientCheck.warning(this)
         state.update { it.copy(wifiWarning = warning) }
-        if (server != null) return
-        val newServer = StreamServer(StreamServer.DEFAULT_PORT, this)
+        if (serverRunning) return
         try {
-            newServer.start()
-            server = newServer
+            server.start()
+            serverRunning = true
             state.update { it.copy(listening = true, error = null) }
         } catch (error: Exception) {
             state.update { it.copy(listening = false, error = "Nao foi possivel abrir a porta ${StreamServer.DEFAULT_PORT}: ${error.message}") }
@@ -173,7 +128,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
 
     private fun startCapture(intent: Intent) {
         arm()
-        if (server == null) return
+        if (!serverRunning) return
         enterForeground(capturing = true)
         endCapture(null)
 
@@ -184,14 +139,15 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
             return
         }
 
+        var projection: MediaProjection? = null
         try {
             val manager = getSystemService(MediaProjectionManager::class.java)
-            val projection = manager.getMediaProjection(resultCode, data)
+            val granted = manager.getMediaProjection(resultCode, data)
                 ?: throw IllegalStateException("o sistema recusou a permissao de captura")
-            val metrics = resources.displayMetrics
+            projection = granted
             val (screenWidth, screenHeight) = physicalScreenSize()
             val size = VideoSize.landscape(screenWidth, screenHeight)
-            projection.registerCallback(
+            granted.registerCallback(
                 object : MediaProjection.Callback() {
                     override fun onStop() {
                         mainThread.post { endCapture("A captura de tela foi encerrada pelo sistema.") }
@@ -199,24 +155,14 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
                 },
                 mainThread,
             )
-            val started = Capture(projection, size, metrics.densityDpi)
-            capture = started
-            videoSize = size
-            startEncoder(started)
+            session = CaptureSession.start(granted, size, resources.displayMetrics.densityDpi, this, this)
+            lid.keepAwakeWhenClosed()
             state.update { it.copy(capturing = true, error = null) }
         } catch (error: Exception) {
+            projection?.let { runCatching { it.stop() } }
             state.update { it.copy(capturing = false, error = "Falha ao iniciar a captura: ${error.message}") }
         }
         refreshNotification()
-    }
-
-    private fun toggleTvStats() {
-        val activeServer = server ?: return
-        val visible = !state.snapshot.tvStatsVisible
-        state.update { it.copy(tvStatsVisible = visible) }
-        thread(name = "tv-control", isDaemon = true) {
-            activeServer.sendControl(TvControl.KIND_STATS, TvControl.showStats(visible))
-        }
     }
 
     private fun physicalScreenSize(): Pair<Int, Int> {
@@ -237,8 +183,8 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
 
     private fun releaseResources() {
         endCapture(null)
-        server?.stop()
-        server = null
+        server.stop()
+        serverRunning = false
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
     }
@@ -296,7 +242,6 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
         const val ACTION_ARM = "com.aynthor.tvsender.ARM"
         const val ACTION_START_CAPTURE = "com.aynthor.tvsender.START_CAPTURE"
         const val ACTION_STOP = "com.aynthor.tvsender.STOP"
-        const val ACTION_TOGGLE_TV_STATS = "com.aynthor.tvsender.TOGGLE_TV_STATS"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_PROJECTION_DATA = "projection_data"
         private const val CHANNEL_ID = "mirror"
@@ -305,9 +250,6 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
         fun arm(context: Context) = start(context, intentFor(context, ACTION_ARM))
 
         fun stop(context: Context) = start(context, intentFor(context, ACTION_STOP))
-
-        fun toggleTvStats(context: Context) =
-            start(context, intentFor(context, ACTION_TOGGLE_TV_STATS))
 
         fun startCapture(context: Context, resultCode: Int, data: Intent) = start(
             context,

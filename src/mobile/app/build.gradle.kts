@@ -31,6 +31,11 @@ android {
         jvmTarget = "17"
     }
 
+    sourceSets {
+        getByName("test") {
+            java.setSrcDirs(listOf(rootProject.file("../../tests/mobile")))
+        }
+    }
     testOptions {
         unitTests.all {
             it.testLogging {

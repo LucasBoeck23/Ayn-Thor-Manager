@@ -3,7 +3,6 @@ package com.aynthor.tvsender.net
 class ClientFeed(
     private val capacity: Int,
     private val maxBacklogMicros: Long = DEFAULT_MAX_BACKLOG_MICROS,
-    val wantsAudio: Boolean = false,
     private val maxQueuedAudio: Int = DEFAULT_MAX_QUEUED_AUDIO,
 ) {
     enum class Offer { QUEUED, SKIPPED, DROPPED_BACKLOG, OVERFLOWED }
@@ -36,7 +35,6 @@ class ClientFeed(
     }
 
     fun offerAudioConfig(message: ByteArray) {
-        if (!wantsAudio) return
         synchronized(lock) {
             audioConfig = message
             entries.addLast(Entry(message, null))
@@ -45,7 +43,6 @@ class ClientFeed(
     }
 
     fun offerAudio(message: ByteArray): Boolean {
-        if (!wantsAudio) return false
         synchronized(lock) {
             if (audioConfig == null) return false
             if (entries.count { it.isAudio } >= maxQueuedAudio) {

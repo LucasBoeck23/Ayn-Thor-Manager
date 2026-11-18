@@ -11,6 +11,20 @@
   var CAPABILITY_LEGACY_EMSS = 8;
 
   var STATE_NAMES = ['parado', 'ligando', 'abrindo', 'tocando', 'falhou'];
+  var NO_AUDIO = { sampleRate: 0, channels: 0 };
+  var BROWSER_PARTS = [
+    { label: 'Tizen ', pattern: /Tizen\s*([\d.]+)/ },
+    { label: 'SamsungBrowser ', pattern: /SamsungBrowser\/([\d.]+)/ },
+    { label: 'Chrome ', pattern: /Chrom(?:e|ium)\/(\d+)/ }
+  ];
+
+  function attempt(action, fallback) {
+    try {
+      return action();
+    } catch (error) {
+      return fallback;
+    }
+  }
 
   function hex(value) {
     return (value < 16 ? '0' : '') + value.toString(16).toUpperCase();
@@ -38,9 +52,6 @@
 
     function onConfig(message) {
       var codec = codecFromParameterSets(message.payload);
-      if (!codec) {
-        return null;
-      }
       var changed = !config || config.width !== message.width || config.height !== message.height || config.codec !== codec;
       config = { width: message.width, height: message.height, codec: codec, parameterSets: message.payload };
       awaitingKey = true;
@@ -95,19 +106,12 @@
   }
 
   function usableAudio(message) {
-    if (!message || message.format !== Protocol.AUDIO_FORMAT_PCM_S16LE) {
-      return null;
-    }
-    if (message.sampleRate <= 0 || (message.channels !== 1 && message.channels !== 2)) {
-      return null;
-    }
-    return { sampleRate: message.sampleRate, channels: message.channels };
+    var usable = message.format === Protocol.AUDIO_FORMAT_PCM_S16LE &&
+      message.sampleRate > 0 && (message.channels === 1 || message.channels === 2);
+    return usable ? { sampleRate: message.sampleRate, channels: message.channels } : NO_AUDIO;
   }
 
   function sameAudio(first, second) {
-    if (!first || !second) {
-      return first === second;
-    }
     return first.sampleRate === second.sampleRate && first.channels === second.channels;
   }
 
@@ -159,8 +163,8 @@
     var next = 0;
 
     function place(size) {
-      if (size <= 0 || size > capacity) {
-        return -1;
+      if (size > capacity) {
+        throw new RangeError('pacote maior que o anel: ' + size);
       }
       if (next + size > capacity) {
         next = 0;
@@ -173,65 +177,12 @@
     return { place: place };
   }
 
-  function describeGamepads(list) {
-    var pads = [];
-    for (var index = 0; list && index < list.length; index++) {
-      var pad = list[index];
-      if (!pad) {
-        continue;
-      }
-      var pressed = [];
-      for (var button = 0; button < pad.buttons.length; button++) {
-        if (pad.buttons[button] && pad.buttons[button].pressed) {
-          pressed.push(button);
-        }
-      }
-      pads.push({
-        index: pad.index,
-        id: String(pad.id).slice(0, 80),
-        mapping: pad.mapping || '',
-        buttons: pad.buttons.length,
-        axes: Array.prototype.map.call(pad.axes, function (value) {
-          return Math.round(value * 100) / 100;
-        }),
-        pressed: pressed
-      });
-    }
-    return pads;
-  }
-
   function describeBrowser(userAgent) {
-    var parts = [];
-    var tizen = /Tizen\s*([\d.]+)/.exec(userAgent);
-    var samsung = /SamsungBrowser\/([\d.]+)/.exec(userAgent);
-    var chrome = /Chrom(?:e|ium)\/(\d+)/.exec(userAgent);
-    if (tizen) {
-      parts.push('Tizen ' + tizen[1]);
-    }
-    if (samsung) {
-      parts.push('SamsungBrowser ' + samsung[1]);
-    }
-    if (chrome) {
-      parts.push('Chrome ' + chrome[1]);
-    }
+    var parts = BROWSER_PARTS.map(function (part) {
+      var found = part.pattern.exec(userAgent);
+      return found ? part.label + found[1] : null;
+    }).filter(Boolean);
     return parts.length > 0 ? parts.join(' ') : 'navegador desconhecido';
-  }
-
-  function parseControl(text) {
-    var parsed;
-    try {
-      parsed = JSON.parse(text);
-    } catch (error) {
-      return null;
-    }
-    if (!parsed || typeof parsed !== 'object') {
-      return null;
-    }
-    var control = {};
-    if (typeof parsed.showStats === 'boolean') {
-      control.showStats = parsed.showStats;
-    }
-    return control;
   }
 
   function stateName(state) {
@@ -248,7 +199,6 @@
       'aceitos ' + status.appended,
       'recusados ' + status.rejected,
       status.audio ? 'audio ' + (status.audioAppended || 0) + '/' + (status.audioRejected || 0) : 'sem audio',
-      'controles ' + (status.gamepads ? status.gamepads.length : 0),
       Math.round(status.kbps) + ' kbps'
     ].join(' | ');
     return summary + '\n' + JSON.stringify(status);
@@ -264,11 +214,11 @@
     },
     codecFromParameterSets: codecFromParameterSets,
     createFrameAssembler: createFrameAssembler,
+    NO_AUDIO: NO_AUDIO,
+    attempt: attempt,
     usableAudio: usableAudio,
     createPacketRing: createPacketRing,
     describeBrowser: describeBrowser,
-    parseControl: parseControl,
-    describeGamepads: describeGamepads,
     sameAudio: sameAudio,
     candidateHosts: candidateHosts,
     fillMissingWasmPlayerApi: fillMissingWasmPlayerApi,

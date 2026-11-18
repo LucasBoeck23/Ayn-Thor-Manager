@@ -13,8 +13,8 @@ class PcmAudioStreamer(private val projection: MediaProjection, private val sink
     @Volatile
     private var running = false
 
-    private var capture: GameAudioCapture? = null
-    private var worker: Thread? = null
+    private lateinit var capture: GameAudioCapture
+    private lateinit var worker: Thread
 
     fun start() {
         val newCapture = GameAudioCapture.start(projection)
@@ -26,10 +26,8 @@ class PcmAudioStreamer(private val projection: MediaProjection, private val sink
 
     fun stop() {
         running = false
-        capture?.stop()
-        worker?.takeIf { it !== Thread.currentThread() }?.join(JOIN_MILLIS)
-        capture = null
-        worker = null
+        capture.stop()
+        worker.takeIf { it !== Thread.currentThread() }?.join(JOIN_MILLIS)
     }
 
     private fun pump(source: GameAudioCapture) {

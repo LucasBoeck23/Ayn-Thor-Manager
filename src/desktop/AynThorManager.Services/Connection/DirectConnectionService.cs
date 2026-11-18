@@ -26,8 +26,8 @@ public sealed class DirectConnectionService(
         if (_active)
             return Result<ThorDevice>.Failure(new Error("ALREADY_ACTIVE", "A conexão direta já está ativa."));
 
-        ssid = (ssid ?? "").Trim();
-        password = (password ?? "").Trim();
+        ssid = ssid.Trim();
+        password = password.Trim();
         if (ssid.Length == 0)
             return Result<ThorDevice>.Failure(new Error("NO_SSID", "Informe o nome (SSID) do hotspot do Thor."));
 

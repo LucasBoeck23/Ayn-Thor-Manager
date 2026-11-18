@@ -11,7 +11,7 @@ public static class AdbLocator
 
         foreach (var path in candidates)
         {
-            if (!await ExistsAsync(path, ct))
+            if (!Exists(path))
                 continue;
 
             firstExisting ??= path;
@@ -34,13 +34,7 @@ public static class AdbLocator
         yield return "adb";
     }
 
-    private static async Task<bool> ExistsAsync(string path, CancellationToken ct)
-    {
-        if (path == "adb") return true;
-        if (File.Exists(path)) return true;
-        await Task.CompletedTask;
-        return false;
-    }
+    private static bool Exists(string path) => path == "adb" || File.Exists(path);
 
     private static async Task<bool> HasMdnsAsync(string path, CancellationToken ct)
     {

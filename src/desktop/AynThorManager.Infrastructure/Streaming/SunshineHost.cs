@@ -6,14 +6,10 @@ namespace AynThorManager.Infrastructure.Streaming;
 
 public sealed class SunshineHost : IGameStreamHost
 {
-    private const string Executable = "sunshine";
-
     private const int WebUiPort = 47990;
 
-    private readonly object _lock = new();
-    private readonly Func<ProcessStartInfo, IHostProcess?> _launcher;
+    private readonly ManagedProcess _process;
     private readonly Func<bool> _isHostUp;
-    private IHostProcess? _process;
 
     public SunshineHost() : this(RealProcess.Start, IsWebUiListening)
     {
@@ -26,78 +22,23 @@ public sealed class SunshineHost : IGameStreamHost
 
     internal SunshineHost(Func<ProcessStartInfo, IHostProcess?> launcher, Func<bool> isHostUp)
     {
-        _launcher = launcher;
+        _process = new ManagedProcess("sunshine", "Sunshine", launcher);
         _isHostUp = isHostUp;
+        _process.Exited += OnProcessExited;
     }
 
-    public bool IsRunning
-    {
-        get
-        {
-            lock (_lock)
-            {
-                if (_process is { HasExited: false })
-                    return true;
-            }
-
-            return _isHostUp();
-        }
-    }
+    public bool IsRunning => _process.IsRunning || _isHostUp();
 
     public event Action? Exited;
 
-    public void Start(string arguments)
+    public void Start(string arguments) => _process.Start(arguments);
+
+    public void Stop() => _process.Stop();
+
+    private void OnProcessExited()
     {
-        lock (_lock)
-        {
-            if (_process is { HasExited: false })
-                return;
-
-            var process = _launcher(new ProcessStartInfo
-            {
-                FileName = Executable,
-                Arguments = arguments,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            }) ?? throw new InvalidOperationException("Não foi possível iniciar o Sunshine.");
-
-            process.EnableRaisingEvents = true;
-            process.Exited += OnProcessExited;
-            _process = process;
-        }
-    }
-
-    private void OnProcessExited(object? sender, EventArgs e)
-    {
-        if (_isHostUp())
-            return;
-
-        Exited?.Invoke();
-    }
-
-    public void Stop()
-    {
-        IHostProcess? process;
-        lock (_lock)
-        {
-            process = _process;
-            _process = null;
-        }
-
-        if (process is null)
-            return;
-
-        try
-        {
-            process.Exited -= OnProcessExited;
-            if (!process.HasExited)
-                process.Kill(true);
-        }
-        catch (InvalidOperationException) {  }
-        finally
-        {
-            process.Dispose();
-        }
+        if (!_isHostUp())
+            Exited?.Invoke();
     }
 
     private static bool IsWebUiListening()
@@ -113,41 +54,4 @@ public sealed class SunshineHost : IGameStreamHost
             return false;
         }
     }
-}
-
-internal interface IHostProcess : IDisposable
-{
-    bool HasExited { get; }
-    bool EnableRaisingEvents { get; set; }
-    event EventHandler Exited;
-    void Kill(bool entireProcessTree);
-}
-
-internal sealed class RealProcess(Process process) : IHostProcess
-{
-    private readonly Process _process = process;
-
-    public static IHostProcess? Start(ProcessStartInfo startInfo)
-    {
-        var process = Process.Start(startInfo);
-        return process is null ? null : new RealProcess(process);
-    }
-
-    public bool HasExited => _process.HasExited;
-
-    public bool EnableRaisingEvents
-    {
-        get => _process.EnableRaisingEvents;
-        set => _process.EnableRaisingEvents = value;
-    }
-
-    public event EventHandler Exited
-    {
-        add => _process.Exited += value;
-        remove => _process.Exited -= value;
-    }
-
-    public void Kill(bool entireProcessTree) => _process.Kill(entireProcessTree);
-
-    public void Dispose() => _process.Dispose();
 }

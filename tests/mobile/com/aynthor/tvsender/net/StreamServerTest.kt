@@ -206,34 +206,8 @@ class StreamServerTest {
         assertTrue(page.contains("{\"a\":1}"))
     }
 
-    private fun nextText(viewer: Viewer): String {
-        val frame = WebSocketProtocol.readFrame(viewer.input)
-        assertEquals(WebSocketProtocol.OPCODE_TEXT, frame.opcode)
-        return String(frame.payload, Charsets.UTF_8)
-    }
-
     @Test
-    fun aControlMessageReachesTheConnectedTvAsText() {
-        val viewer = connectViewer()
-        awaitClientCount(1)
-
-        server.sendControl(TvControl.KIND_STATS, TvControl.showStats(true))
-
-        assertEquals("{\"showStats\":true}", nextText(viewer))
-    }
-
-    @Test
-    fun aTvThatConnectsLaterReceivesTheLatestControlFirst() {
-        server.sendControl(TvControl.KIND_STATS, TvControl.showStats(true))
-        server.sendControl(TvControl.KIND_STATS, TvControl.showStats(false))
-
-        val viewer = connectViewer()
-
-        assertEquals("{\"showStats\":false}", nextText(viewer))
-    }
-
-    @Test
-    fun aViewerThatAsksForAudioGetsTheAudioConfigBeforeTheVideoConfigAndThenAudio() {
+    fun aViewerGetsTheAudioConfigBeforeTheVideoConfigAndThenAudio() {
         val audioConfig = StreamMessage.audioConfig(0, 48_000, 2)
         val audio = StreamMessage.audio(10, ByteArray(8))
         server.publishAudioConfig(audioConfig)
@@ -246,31 +220,6 @@ class StreamServerTest {
         assertArrayEquals(audioConfig, viewer.nextMessage())
         assertArrayEquals(config, viewer.nextMessage())
         assertArrayEquals(audio, viewer.nextMessage())
-    }
-
-    @Test
-    fun aViewerThatDoesNotAskForAudioNeverReceivesIt() {
-        server.publishAudioConfig(StreamMessage.audioConfig(0, 48_000, 2))
-        server.publishConfig(config)
-
-        val viewer = connectViewer()
-        awaitClientCount(1)
-        server.publishAudio(StreamMessage.audio(10, ByteArray(8)))
-        server.publishFrame(key, true)
-
-        assertArrayEquals(config, viewer.nextMessage())
-        assertArrayEquals(key, viewer.nextMessage())
-    }
-
-    @Test
-    fun aTvThatConnectsLaterReceivesTheLatestControlOfEachKind() {
-        server.sendControl(TvControl.KIND_STATS, TvControl.showStats(true))
-        server.sendControl("outro", "{\"outro\":1}")
-        server.sendControl("outro", "{\"outro\":2}")
-
-        val viewer = connectViewer()
-
-        assertEquals(setOf("{\"showStats\":true}", "{\"outro\":2}"), setOf(nextText(viewer), nextText(viewer)))
     }
 
     @Test

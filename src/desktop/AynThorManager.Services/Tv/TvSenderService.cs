@@ -9,6 +9,7 @@ public sealed class TvSenderService(DeviceConnection device, ILogger<TvSenderSer
     public const string Package = "com.aynthor.tvsender";
 
     private const string LaunchArgs = "shell am start -n com.aynthor.tvsender/.ui.MainActivity";
+    private const string GrantLidSettingArgs = "shell pm grant com.aynthor.tvsender android.permission.WRITE_SECURE_SETTINGS";
 
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan InstallTimeout = TimeSpan.FromSeconds(120);
@@ -19,20 +20,16 @@ public sealed class TvSenderService(DeviceConnection device, ILogger<TvSenderSer
             return Failure("TV_APK_NOT_FOUND",
                 "O APK do emissor não foi encontrado. Compile-o em src/mobile (gradlew assembleRelease).");
 
-        var result = await device.RunAsync($"install -r -g \"{apkPath}\"", InstallTimeout, ct);
-
+        var result = await device.RunCheckedAsync($"install -r -g \"{apkPath}\"", InstallTimeout, ct, expectedOutput: "Success");
         if (!result.IsSuccess)
-            return Failure("TV_SENDER_INSTALL_FAILED",
-                $"Não foi possível instalar o emissor no Thor: {result.Error!.Message}");
-
-        var output = result.Value!;
-        if (!output.Success || !output.StandardOutput.Contains("Success", StringComparison.OrdinalIgnoreCase))
         {
-            logger.LogWarning("TV sender install failed (exit {Exit}): {Out} {Err}",
-                output.ExitCode, output.StandardOutput, output.StandardError);
-            return Failure("TV_SENDER_INSTALL_FAILED",
-                $"A instalação do emissor falhou: {FirstLine(output.StandardError, output.StandardOutput)}");
+            logger.LogWarning("TV sender install failed: {Error}", result.Error!.Message);
+            return Failure("TV_SENDER_INSTALL_FAILED", $"A instalação do emissor falhou: {result.Error.Message}");
         }
+
+        var grant = await device.RunCheckedAsync(GrantLidSettingArgs, LaunchTimeout, ct);
+        if (!grant.IsSuccess)
+            logger.LogWarning("Could not let the TV sender keep the Thor awake with the lid closed: {Error}", grant.Error!.Message);
 
         logger.LogInformation("TV sender installed on Thor");
         return Result.Success();
@@ -40,28 +37,17 @@ public sealed class TvSenderService(DeviceConnection device, ILogger<TvSenderSer
 
     public async Task<Result> LaunchAsync(CancellationToken ct)
     {
-        var result = await device.RunAsync(LaunchArgs, LaunchTimeout, ct);
-
+        var result = await device.RunCheckedAsync(LaunchArgs, LaunchTimeout, ct);
         if (!result.IsSuccess)
-            return Failure("TV_SENDER_START_FAILED",
-                $"Não foi possível abrir o emissor no Thor. {result.Error!.Message}");
-
-        if (!result.Value!.Success)
         {
-            logger.LogWarning("TV sender launch failed (exit {Exit}): {Err}",
-                result.Value.ExitCode, result.Value.StandardError);
-            return Failure("TV_SENDER_START_FAILED", "Não foi possível abrir o emissor no Thor.");
+            logger.LogWarning("TV sender launch failed: {Error}", result.Error!.Message);
+            return Failure("TV_SENDER_START_FAILED", $"Não foi possível abrir o emissor no Thor: {result.Error.Message}");
         }
 
         return Result.Success();
     }
 
-    private static string FirstLine(string primary, string fallback)
-    {
-        var text = string.IsNullOrWhiteSpace(primary) ? fallback : primary;
-        return text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .FirstOrDefault() ?? "erro desconhecido";
-    }
+
 
     private static Result Failure(string code, string message) => Result.Failure(new Error(code, message));
 }

@@ -21,6 +21,8 @@ public sealed class StreamingService(
     private const string AudioSource = "output";
     private const int AudioBufferMs = 50;
 
+    private readonly ThorLid _lid = WatchLid(device, mirror);
+
     public bool IsRunning => mirror.IsRunning;
 
     public event Action? Exited
@@ -44,8 +46,7 @@ public sealed class StreamingService(
 
         try
         {
-            mirror.Start([args]);
-            return Result.Success();
+            mirror.Start(args);
         }
         catch (Exception ex)
         {
@@ -53,9 +54,23 @@ public sealed class StreamingService(
             return Result.Failure(new Error("SCRCPY_START_FAILED",
                 $"Scrcpy não encontrado: {ex.Message}\nInstale com: sudo apt install scrcpy"));
         }
+
+        await _lid.KeepAwakeWhenClosedAsync(ct);
+        return Result.Success();
     }
 
-    public void Stop() => mirror.Stop();
+    public void Stop()
+    {
+        mirror.Stop();
+        _ = _lid.RestoreAsync();
+    }
+
+    private static ThorLid WatchLid(DeviceConnection device, IScreenMirror mirror)
+    {
+        var lid = new ThorLid(device);
+        mirror.Exited += () => _ = lid.RestoreAsync();
+        return lid;
+    }
 
     private static string BuildArgs(string serial, int buffer) =>
         $"-s {serial} --keyboard=uhid --mouse=sdk --gamepad=uhid " +

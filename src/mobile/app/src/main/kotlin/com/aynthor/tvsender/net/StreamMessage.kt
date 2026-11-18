@@ -23,8 +23,6 @@ object StreamMessage {
             .put(AUDIO_FORMAT_PCM_S16LE.toByte())
             .array()
 
-    fun isVideoFrame(message: ByteArray): Boolean =
-        message.isNotEmpty() && (message[0] == TYPE_KEY || message[0] == TYPE_DELTA)
 
     fun frame(isKeyFrame: Boolean, ptsMicros: Long, payload: ByteArray): ByteArray =
         header(if (isKeyFrame) TYPE_KEY else TYPE_DELTA, ptsMicros, payload.size).put(payload).array()
@@ -41,7 +39,5 @@ object StreamMessage {
 
     fun ptsMicros(message: ByteArray): Long = ByteBuffer.wrap(message, 1, Long.SIZE_BYTES).long
 
-    fun isKeyFrame(message: ByteArray): Boolean = message.isNotEmpty() && message[0] == TYPE_KEY
 
-    fun isConfig(message: ByteArray): Boolean = message.isNotEmpty() && message[0] == TYPE_CONFIG
 }

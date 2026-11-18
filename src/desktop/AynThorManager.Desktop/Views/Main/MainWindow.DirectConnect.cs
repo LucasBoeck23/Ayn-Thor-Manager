@@ -6,8 +6,6 @@ public partial class MainWindow
 {
     private async void BtnDirectConnect_Click(object? sender, RoutedEventArgs e)
     {
-        if (_directConnection.IsActive) return;
-
         BtnDirectConnect.IsEnabled = false;
         try
         {

@@ -1,55 +1,76 @@
 #!/usr/bin/env bash
-# Conta linhas dos arquivos de código do src/.
-#   bruto     = todas as linhas (igual wc -l)
-#   so-codigo = sem linhas em branco e sem comentários de linha (// e ///)
-#
-# Uso:
-#   ./scripts/count-lines.sh            # tabela de todos os arquivos + totais
-#   ./scripts/count-lines.sh <dir>      # limita a um subdiretório de src/
-
 set -euo pipefail
 
-# Raiz do repositório (o diretório pai de scripts/).
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-target="${1:-$root/src}"
+cd "$root"
 
-# Extensões de código consideradas.
-mapfile -t files < <(
-  find "$target" \( -name '*.cs' -o -name '*.axaml' \) \
-    -not -path '*/bin/*' -not -path '*/obj/*' | sort
+projects=(
+  "src/desktop/AynThorManager.Desktop|cs axaml"
+  "src/desktop/AynThorManager.Services|cs"
+  "src/desktop/AynThorManager.Infrastructure|cs"
+  "src/desktop/AynThorManager.Core|cs"
+  "tests/desktop/AynThorManager.Services.Tests|cs"
+  "tests/desktop/AynThorManager.Infrastructure.Tests|cs"
+  "src/mobile|kt"
+  "tests/mobile|kt"
+  "src/tv/tizen|js cc html sh"
+  "tests/tv/tizen|js"
 )
 
-if [ "${#files[@]}" -eq 0 ]; then
-  echo "Nenhum arquivo .cs/.axaml encontrado em: $target"
-  exit 0
-fi
-
-code_lines() {
-  # linhas sem branco e sem comentários de linha inteira (// ou ///)
-  grep -vE '^[[:space:]]*//' "$1" | grep -cvE '^[[:space:]]*$' || true
+list_files() {
+  local dir="$1" exts="$2" pattern=()
+  for ext in $exts; do
+    pattern+=(-o -name "*.$ext")
+  done
+  find "$dir" \( -path '*/bin' -o -path '*/obj' -o -path '*/build' -o -path '*/node_modules' \) -prune \
+    -o -type f \( "${pattern[@]:1}" \) -print | sort
 }
 
-printf '%-58s %7s %10s\n' "ARQUIVO" "BRUTO" "SO-CODIGO"
-printf '%s\n' "---------------------------------------------------------------------------"
+count_word() {
+  local word="$1"
+  shift
+  [[ $# -eq 0 ]] && { echo 0; return; }
+  { cat "$@" | grep -ow "$word" || true; } | wc -l
+}
 
-total_raw=0
-total_code=0
+ratio() {
+  awk -v a="$1" -v b="$2" 'BEGIN { if (b == 0) print "-"; else printf "%.3f", a / b }'
+}
 
-# Ordena a exibição pelo tamanho bruto (maior primeiro).
-for f in "${files[@]}"; do
-  raw=$(wc -l < "$f")
-  printf '%s\t%s\n' "$raw" "$f"
-done | sort -rn | while IFS=$'\t' read -r raw f; do
-  code=$(code_lines "$f")
-  rel="${f#"$root"/}"
-  printf '%-58s %7s %10s\n' "$rel" "$raw" "$code"
+lines_per() {
+  awk -v a="$1" -v b="$2" 'BEGIN { if (a == 0) print "-"; else printf "%.0f", b / a }'
+}
+
+echo "# Contagem de linhas e condicionais"
+echo
+echo "Gerado por \`scripts/count-lines.sh > docs/LINE-COUNT.md\`. Ignora \`bin/\`, \`obj/\`, \`build/\` e \`node_modules/\`."
+echo
+echo "- **Bruto**: todas as linhas. **Codigo**: sem linhas em branco."
+echo "- **Condicionais**: palavras \`if\`, \`else\` e \`elif\` no codigo (\`else if\` conta um \`else\` e um \`if\`)."
+echo "- **if/linha**: \`if\` dividido pelas linhas de codigo. **Linhas por if**: o inverso, mais facil de ler."
+echo
+echo "| Projeto | Arquivos | Bruto | Codigo | if | else | elif | Condicionais | if/linha | Linhas por if |"
+echo "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
+
+total_files=0 total_raw=0 total_code=0 total_if=0 total_else=0 total_elif=0
+for entry in "${projects[@]}"; do
+  dir="${entry%%|*}"
+  exts="${entry#*|}"
+  mapfile -t files < <(list_files "$dir" "$exts")
+  count=${#files[@]}
+  raw=0 code=0
+  if (( count > 0 )); then
+    raw=$(cat "${files[@]}" | wc -l)
+    code=$(cat "${files[@]}" | grep -cvE '^[[:space:]]*$' || true)
+  fi
+  ifs=$(count_word if "${files[@]}")
+  elses=$(count_word else "${files[@]}")
+  elifs=$(count_word elif "${files[@]}")
+  conditionals=$((ifs + elses + elifs))
+  echo "| $dir | $count | $raw | $code | $ifs | $elses | $elifs | $conditionals | $(ratio "$ifs" "$code") | $(lines_per "$ifs" "$code") |"
+  total_files=$((total_files + count)) total_raw=$((total_raw + raw)) total_code=$((total_code + code))
+  total_if=$((total_if + ifs)) total_else=$((total_else + elses)) total_elif=$((total_elif + elifs))
 done
 
-printf '%s\n' "---------------------------------------------------------------------------"
-
-# Totais (recalculados fora do subshell do pipe acima).
-for f in "${files[@]}"; do
-  total_raw=$((total_raw + $(wc -l < "$f")))
-  total_code=$((total_code + $(code_lines "$f")))
-done
-printf '%-58s %7s %10s\n' "TOTAL (${#files[@]} arquivos)" "$total_raw" "$total_code"
+total_conditionals=$((total_if + total_else + total_elif))
+echo "| **TOTAL** | **$total_files** | **$total_raw** | **$total_code** | **$total_if** | **$total_else** | **$total_elif** | **$total_conditionals** | **$(ratio "$total_if" "$total_code")** | **$(lines_per "$total_if" "$total_code")** |"

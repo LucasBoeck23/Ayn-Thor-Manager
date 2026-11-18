@@ -7,7 +7,6 @@ data class MirrorSnapshot(
     val clients: Int = 0,
     val capturing: Boolean = false,
     val error: String? = null,
-    val tvStatsVisible: Boolean = false,
     val wifiWarning: String? = null,
 ) {
     val tvWaitingForStream: Boolean get() = listening && clients > 0 && !capturing

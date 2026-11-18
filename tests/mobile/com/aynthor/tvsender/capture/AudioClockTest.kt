@@ -3,8 +3,6 @@ package com.aynthor.tvsender.capture
 import com.aynthor.tvsender.net.StreamMessage
 import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AudioClockTest {
@@ -35,8 +33,6 @@ class AudioClockTest {
         assertEquals(StreamMessage.TYPE_AUDIO, message[0])
         assertEquals(123_456L, StreamMessage.ptsMicros(message))
         assertEquals(listOf<Byte>(9, 8), message.drop(StreamMessage.HEADER_BYTES))
-        assertFalse(StreamMessage.isVideoFrame(message))
-        assertTrue(StreamMessage.isVideoFrame(StreamMessage.frame(false, 0, byteArrayOf())))
     }
 
     @Test

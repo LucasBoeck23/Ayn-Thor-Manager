@@ -34,65 +34,69 @@ class ScreenEncoder(
     private class ProfileChoice(val profile: Int, val level: Int?)
 
 
-    @Volatile
-    private var running = false
+    private class Active(val codec: MediaCodec, val surface: Surface, val display: VirtualDisplay) {
+        lateinit var worker: Thread
+    }
 
-    private var codec: MediaCodec? = null
-    private var surface: Surface? = null
-    private var display: VirtualDisplay? = null
-    private var worker: Thread? = null
+    @Volatile
+    private var active: Active? = null
 
     fun start() {
         val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         encoder.configure(buildFormat(chooseProfile(encoder)), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         val inputSurface = encoder.createInputSurface()
         encoder.start()
-
-        codec = encoder
-        surface = inputSurface
-        running = true
-
-        display = projection.createVirtualDisplay(
-            DISPLAY_NAME,
-            size.width,
-            size.height,
-            densityDpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            inputSurface,
-            null,
-            null,
-        )
-
-        worker = thread(name = "screen-encoder", isDaemon = true) { drain(encoder) }
+        val display = try {
+            projection.createVirtualDisplay(
+                DISPLAY_NAME,
+                size.width,
+                size.height,
+                densityDpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                inputSurface,
+                null,
+                null,
+            ) ?: throw IllegalStateException("o Android nao criou a tela virtual")
+        } catch (error: Exception) {
+            releaseCodec(encoder, inputSurface)
+            throw error
+        }
+        val started = Active(encoder, inputSurface, display)
+        active = started
+        started.worker = thread(name = "screen-encoder", isDaemon = true) { drain(started) }
     }
 
     fun requestKeyFrame() {
-        val encoder = codec ?: return
-        if (!running) return
-        runCatching { encoder.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) }
-    }
-
-    fun stop(reason: String? = null) {
-        if (!release()) return
-        sink.onStopped(reason)
+        val current = active ?: return
+        runCatching {
+            current.codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+        }
     }
 
     fun close() {
         release()
     }
 
+    private fun stop(reason: String) {
+        if (release()) sink.onStopped(reason)
+    }
+
     private fun release(): Boolean {
-        if (!running) return false
-        running = false
-        worker?.takeIf { it !== Thread.currentThread() }?.join(JOIN_MILLIS)
-        runCatching { display?.release() }
-        runCatching { codec?.stop() }
-        runCatching { codec?.release() }
-        runCatching { surface?.release() }
-        display = null
-        codec = null
-        surface = null
+        val current = synchronized(this) {
+            val running = active ?: return false
+            active = null
+            running
+        }
+        current.worker.takeIf { it !== Thread.currentThread() }?.join(JOIN_MILLIS)
+        runCatching { current.display.release() }
+        releaseCodec(current.codec, current.surface)
         return true
+    }
+
+    private fun releaseCodec(codec: MediaCodec, surface: Surface) {
+        runCatching { codec.stop() }
+        runCatching { codec.release() }
+        runCatching { surface.release() }
     }
 
     private fun chooseProfile(encoder: MediaCodec): ProfileChoice {
@@ -122,10 +126,11 @@ class ScreenEncoder(
             setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, REPEAT_FRAME_AFTER_MICROS)
         }
 
-    private fun drain(encoder: MediaCodec) {
+    private fun drain(owner: Active) {
+        val encoder = owner.codec
         val info = MediaCodec.BufferInfo()
         try {
-            while (running) {
+            while (active === owner) {
                 val index = encoder.dequeueOutputBuffer(info, DEQUEUE_TIMEOUT_MICROS)
                 if (index < 0) continue
                 val buffer = encoder.getOutputBuffer(index)

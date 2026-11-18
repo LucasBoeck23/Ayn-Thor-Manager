@@ -6,7 +6,6 @@ import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
@@ -28,9 +27,7 @@ class StreamServer(
 
     private val clients = CopyOnWriteArrayList<ClientFeed>()
     private val connections = CopyOnWriteArrayList<Socket>()
-    private val viewerOutputs = CopyOnWriteArrayList<OutputStream>()
 
-    private val latestControls = ConcurrentHashMap<String, ByteArray>()
 
     @Volatile
     private var serverSocket: ServerSocket? = null
@@ -66,7 +63,6 @@ class StreamServer(
         connections.clear()
         clients.forEach { it.close() }
         clients.clear()
-        viewerOutputs.clear()
         latestConfig = null
         latestAudioConfig = null
     }
@@ -98,25 +94,12 @@ class StreamServer(
         }
     }
 
-    fun sendControl(kind: String, text: String) {
-        val frame = textFrame(text)
-        latestControls[kind] = frame
-        viewerOutputs.forEach { writeQuietly(it, frame) }
-    }
-
-    private fun writeQuietly(output: OutputStream, frame: ByteArray) {
-        runCatching { writeFrame(output, frame) }
-    }
-
     private fun writeFrame(output: OutputStream, frame: ByteArray) {
         synchronized(output) {
             output.write(frame)
             output.flush()
         }
     }
-
-    private fun textFrame(text: String): ByteArray =
-        WebSocketProtocol.encodeFrame(WebSocketProtocol.OPCODE_TEXT, text.toByteArray(Charsets.UTF_8))
 
     private fun requestKeyFrameNow() {
         keyFrameThrottle.markRequested(clock())
@@ -195,7 +178,6 @@ class StreamServer(
         output.write(head.toByteArray(Charsets.ISO_8859_1))
         output.flush()
         connection.soTimeout = 0
-        latestControls.values.forEach { writeQuietly(output, it) }
     }
 
     private fun serveWebSocket(
@@ -205,11 +187,10 @@ class StreamServer(
         output: OutputStream,
     ) {
         acceptWebSocket(connection, request, output)
-        viewerOutputs.add(output)
 
         connection.keepAlive = true
         connection.soTimeout = VIEWER_IDLE_TIMEOUT_MILLIS
-        val feed = ClientFeed(queueCapacity, wantsAudio = request.query[AUDIO_QUERY] == AUDIO_PCM)
+        val feed = ClientFeed(queueCapacity)
         latestAudioConfig?.let { feed.offerAudioConfig(it) }
         latestConfig?.let { feed.offerConfig(it) }
         clients.add(feed)
@@ -220,7 +201,6 @@ class StreamServer(
         try {
             readLoop(input, output, ::handleText)
         } finally {
-            viewerOutputs.remove(output)
             feed.close()
             clients.remove(feed)
             writer.join(WRITER_JOIN_MILLIS)
@@ -276,8 +256,6 @@ class StreamServer(
         const val DEFAULT_QUEUE_CAPACITY = 45
         const val WEBSOCKET_PATH = "/ws"
         const val DIAGNOSTICS_PATH = "/diag"
-        const val AUDIO_QUERY = "audio"
-        const val AUDIO_PCM = "pcm"
         private const val MAX_KEY_FRAME_REQUEST_BYTES = 64
         const val KEY_FRAME_REQUEST = "{\"keyframe\":true}"
         const val VIEWER_IDLE_TIMEOUT_MILLIS = 10_000

@@ -5,50 +5,38 @@
     root.ThorProtocol = factory();
   }
 })(typeof self !== 'undefined' ? self : this, function () {
-  var TYPE_CONFIG = 0;
-  var TYPE_KEY = 1;
-  var TYPE_DELTA = 2;
-  var TYPE_AUDIO = 3;
-  var TYPE_AUDIO_CONFIG = 4;
-  var HEADER_BYTES = 9;
-  var CONFIG_HEADER_BYTES = 4;
-  var AUDIO_CONFIG_BYTES = 6;
-  var TWO_POW_32 = 4294967296;
-
-  var NAL_SPS = 7;
+  const TYPE_CONFIG = 0;
+  const TYPE_KEY = 1;
+  const TYPE_DELTA = 2;
+  const TYPE_AUDIO = 3;
+  const TYPE_AUDIO_CONFIG = 4;
+  const HEADER_BYTES = 9;
+  const CONFIG_HEADER_BYTES = 4;
+  const AUDIO_FORMAT_PCM_S16LE = 1;
+  const TWO_POW_32 = 4294967296;
+  const NAL_SPS = 7;
 
   function parseMessage(bytes) {
-    if (bytes.length < HEADER_BYTES) {
-      throw new Error('mensagem curta demais: ' + bytes.length);
-    }
     var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     var type = bytes[0];
     var ptsMicros = view.getUint32(1) * TWO_POW_32 + view.getUint32(5);
     var body = bytes.subarray(HEADER_BYTES);
 
     if (type === TYPE_CONFIG) {
-      if (body.length < CONFIG_HEADER_BYTES) {
-        throw new Error('config curta demais');
-      }
-      var bodyView = new DataView(body.buffer, body.byteOffset, body.byteLength);
       return {
         type: type,
         ptsMicros: ptsMicros,
-        width: bodyView.getUint16(0),
-        height: bodyView.getUint16(2),
+        width: view.getUint16(HEADER_BYTES),
+        height: view.getUint16(HEADER_BYTES + 2),
         payload: body.subarray(CONFIG_HEADER_BYTES)
       };
     }
 
     if (type === TYPE_AUDIO_CONFIG) {
-      if (body.length < AUDIO_CONFIG_BYTES) {
-        throw new Error('config de audio curta demais');
-      }
-      var audioView = new DataView(body.buffer, body.byteOffset, body.byteLength);
       return {
         type: type,
         ptsMicros: ptsMicros,
-        sampleRate: audioView.getUint32(0),
+        sampleRate: view.getUint32(HEADER_BYTES),
         channels: body[4],
         format: body[5]
       };
@@ -56,7 +44,6 @@
 
     return { type: type, ptsMicros: ptsMicros, payload: body };
   }
-
 
   function encodeMessage(type, ptsMicros, payload, width, height) {
     var extra = type === TYPE_CONFIG ? CONFIG_HEADER_BYTES : 0;
@@ -105,7 +92,6 @@
     return nal[0] & 0x1f;
   }
 
-
   function findNal(nals, type) {
     for (var index = 0; index < nals.length; index++) {
       if (nalType(nals[index]) === type) {
@@ -115,14 +101,13 @@
     return null;
   }
 
-
   return {
     TYPE_CONFIG: TYPE_CONFIG,
     TYPE_KEY: TYPE_KEY,
     TYPE_DELTA: TYPE_DELTA,
     TYPE_AUDIO: TYPE_AUDIO,
     TYPE_AUDIO_CONFIG: TYPE_AUDIO_CONFIG,
-    AUDIO_FORMAT_PCM_S16LE: 1,
+    AUDIO_FORMAT_PCM_S16LE: AUDIO_FORMAT_PCM_S16LE,
     NAL_SPS: NAL_SPS,
     parseMessage: parseMessage,
     encodeMessage: encodeMessage,

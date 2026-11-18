@@ -3,7 +3,6 @@ namespace AynThorManager.Services.Tests.Fakes;
 internal static class AdbOutputs
 {
     public const string UsbSerial = "c26efaeb";
-    public const string ThorIp = "192.168.1.17";
     public const string WifiSerial = "192.168.1.17:43321";
 
     public const string DevicesUsbAndWifi =

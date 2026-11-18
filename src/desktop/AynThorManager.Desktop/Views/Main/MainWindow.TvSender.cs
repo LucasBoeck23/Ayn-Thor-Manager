@@ -9,12 +9,6 @@ public partial class MainWindow
 
     private async Task InstallTvSenderAsync()
     {
-        if (!_device.IsConnected)
-        {
-            ShowTvMessage("Conecte o Thor primeiro.", DangerBrush);
-            return;
-        }
-
         BtnTvInstallSender.IsEnabled = false;
         ShowTvMessage("Instalando o app no Thor...", SecondaryBrush);
 

@@ -11,9 +11,9 @@ internal sealed class FakeScreenMirror : IScreenMirror
 
     public event Action? Exited;
 
-    public void Start(IReadOnlyList<string> instances)
+    public void Start(string arguments)
     {
-        StartArgs.AddRange(instances);
+        StartArgs.Add(arguments);
         IsRunning = true;
     }
 

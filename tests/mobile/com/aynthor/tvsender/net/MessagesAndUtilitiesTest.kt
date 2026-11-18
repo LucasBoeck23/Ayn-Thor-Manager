@@ -21,8 +21,6 @@ class MessagesAndUtilitiesTest {
         assertEquals(StreamMessage.TYPE_KEY, buffer.get())
         assertEquals(5_000_000_123L, buffer.getLong())
         assertEquals(3, buffer.remaining())
-        assertTrue(StreamMessage.isKeyFrame(message))
-        assertFalse(StreamMessage.isConfig(message))
     }
 
     @Test
@@ -33,7 +31,7 @@ class MessagesAndUtilitiesTest {
 
     @Test
     fun deltaFrameIsNotAKeyFrame() {
-        assertFalse(StreamMessage.isKeyFrame(StreamMessage.frame(false, 0, byteArrayOf(1))))
+        assertEquals(StreamMessage.TYPE_DELTA, StreamMessage.frame(false, 0, byteArrayOf(1))[0])
     }
 
     @Test
@@ -46,7 +44,6 @@ class MessagesAndUtilitiesTest {
         assertEquals(1280, buffer.getShort().toInt())
         assertEquals(720, buffer.getShort().toInt())
         assertEquals(5, buffer.remaining())
-        assertTrue(StreamMessage.isConfig(message))
     }
 
     @Test

@@ -83,7 +83,7 @@ public class MoonlightClientTests
         await ConnectWifi();
         _adb.On($"-s {WifiSerial} {Launch}", stdout: "Events injected: 1\n");
 
-        var result = await _moonlight.LaunchAsync("192.168.1.17", default);
+        var result = await _moonlight.LaunchAsync(default);
 
         Assert.True(result.IsSuccess);
         var launchCall = Assert.Single(_adb.Calls, c => c.Contains("monkey"));
@@ -97,7 +97,7 @@ public class MoonlightClientTests
         await ConnectWifi();
         _adb.On($"-s {WifiSerial} {Launch}", stderr: "monkey aborted", exitCode: 1);
 
-        var result = await _moonlight.LaunchAsync("192.168.1.17", default);
+        var result = await _moonlight.LaunchAsync(default);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("MOONLIGHT_LAUNCH_FAILED", result.Error!.Code);
@@ -106,7 +106,7 @@ public class MoonlightClientTests
     [Fact]
     public async Task Launch_fails_when_the_thor_is_disconnected()
     {
-        var result = await _moonlight.LaunchAsync("192.168.1.17", default);
+        var result = await _moonlight.LaunchAsync(default);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("MOONLIGHT_LAUNCH_FAILED", result.Error!.Code);

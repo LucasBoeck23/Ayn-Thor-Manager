@@ -18,8 +18,6 @@ public partial class MainWindow
 
     private async Task StartForwardAsync()
     {
-        if (_streaming.IsRunning) return;
-
         if (_reverseStreaming.IsRunning)
             _reverseStreaming.Stop();
 

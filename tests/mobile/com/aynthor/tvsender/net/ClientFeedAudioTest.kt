@@ -15,17 +15,8 @@ class ClientFeedAudioTest {
     private fun audio(index: Int) = byteArrayOf(3, index.toByte())
 
     @Test
-    fun aFeedWithoutAudioIgnoresAudio() {
-        val feed = ClientFeed(10)
-        feed.offerAudioConfig(audioConfig)
-
-        assertFalse(feed.offerAudio(audio(1)))
-        assertEquals(0, feed.pending)
-    }
-
-    @Test
     fun audioWaitsForItsConfig() {
-        val feed = ClientFeed(10, wantsAudio = true)
+        val feed = ClientFeed(10)
 
         assertFalse(feed.offerAudio(audio(1)))
         feed.offerAudioConfig(audioConfig)
@@ -37,7 +28,7 @@ class ClientFeedAudioTest {
 
     @Test
     fun aNewVideoConfigKeepsTheAudioConfigInFrontOfIt() {
-        val feed = ClientFeed(10, wantsAudio = true)
+        val feed = ClientFeed(10)
         feed.offerAudioConfig(audioConfig)
         feed.offerConfig(config)
 
@@ -48,7 +39,7 @@ class ClientFeedAudioTest {
 
     @Test
     fun onlyTheNewestAudioStaysQueued() {
-        val feed = ClientFeed(10, wantsAudio = true, maxQueuedAudio = 2)
+        val feed = ClientFeed(10, maxQueuedAudio = 2)
         feed.offerAudioConfig(audioConfig)
         feed.take()
 
@@ -61,7 +52,7 @@ class ClientFeedAudioTest {
 
     @Test
     fun queuedAudioDoesNotCountAsVideoBacklog() {
-        val feed = ClientFeed(2, wantsAudio = true, maxQueuedAudio = 5)
+        val feed = ClientFeed(2, maxQueuedAudio = 5)
         feed.offerAudioConfig(audioConfig)
         feed.take()
         (1..5).forEach { feed.offerAudio(audio(it)) }
@@ -72,7 +63,7 @@ class ClientFeedAudioTest {
 
     @Test
     fun aVideoOverflowKeepsTheQueuedAudio() {
-        val feed = ClientFeed(1, wantsAudio = true)
+        val feed = ClientFeed(1)
         feed.offerAudioConfig(audioConfig)
         feed.take()
         feed.offerFrame(key, true, 0)

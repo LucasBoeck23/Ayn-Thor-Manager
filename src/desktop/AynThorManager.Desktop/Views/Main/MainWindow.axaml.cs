@@ -72,10 +72,7 @@ public partial class MainWindow : Window
 
     private async Task SaveConnectionAsync(string ssid, string password)
     {
-        if (string.IsNullOrWhiteSpace(ssid))
-            await _secrets.DeleteAsync(HotspotSsidKey);
-        else
-            await _secrets.SetAsync(HotspotSsidKey, ssid);
+        await _secrets.SetAsync(HotspotSsidKey, ssid);
 
         if (string.IsNullOrEmpty(password))
             await _secrets.DeleteAsync(HotspotPasswordKey);

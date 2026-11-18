@@ -89,7 +89,7 @@ public sealed class ReverseStreamingService
         return result;
     }
 
-    public async Task<Result> StartAsync(string? pcIp = null, CancellationToken ct = default)
+    public async Task<Result> StartAsync(CancellationToken ct = default)
     {
         StopForwardIfRunning();
 
@@ -129,7 +129,7 @@ public sealed class ReverseStreamingService
         if (startedHere)
             ownsHost = true;
 
-        var launch = await LaunchMoonlightWithRetryAsync(pcIp ?? string.Empty, ct);
+        var launch = await LaunchMoonlightWithRetryAsync(ct);
         if (!launch.IsSuccess)
         {
             if (startedHere)
@@ -152,7 +152,7 @@ public sealed class ReverseStreamingService
         host.Stop();
     }
 
-    private async Task<Result> LaunchMoonlightWithRetryAsync(string pcIp, CancellationToken ct)
+    private async Task<Result> LaunchMoonlightWithRetryAsync(CancellationToken ct)
     {
         Result launch = Result.Success();
 
@@ -160,7 +160,7 @@ public sealed class ReverseStreamingService
         {
             ct.ThrowIfCancellationRequested();
 
-            launch = await moonlight.LaunchAsync(pcIp, ct);
+            launch = await moonlight.LaunchAsync(ct);
             if (launch.IsSuccess)
             {
                 if (attempt > 1)
@@ -172,7 +172,7 @@ public sealed class ReverseStreamingService
                 "Moonlight launch attempt {Attempt}/{Total} failed: {Error}",
                 attempt, MoonlightLaunchAttempts, launch.Error!.Code);
 
-            if (attempt < MoonlightLaunchAttempts && retryDelay > TimeSpan.Zero)
+            if (attempt < MoonlightLaunchAttempts)
                 await Task.Delay(retryDelay, ct);
         }
 

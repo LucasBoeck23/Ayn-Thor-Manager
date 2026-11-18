@@ -18,7 +18,7 @@ em++ -std=c++17 -O2 "$root/wasm/thor_player.cc" -o "$out/thor_player.js" \
   -s "EXPORTED_FUNCTIONS=['_thor_capabilities','_thor_start','_thor_append','_thor_append_audio','_thor_stop','_malloc','_free']" \
   -s "EXTRA_EXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8']"
 
-cp "$root/web/index.html" "$root/web/protocol.js" "$root/web/receiver.js" "$root/web/app.js" "$root/web/config.xml" "$root/web/icon.png" "$out/"
+cp "$root/web/index.html" "$root/web/protocol.js" "$root/web/receiver.js" "$root/web/connection.js" "$root/web/app.js" "$root/web/config.xml" "$root/web/icon.png" "$out/"
 
 if [[ -n "${TIZEN_PROFILE:-}" ]]; then
   rm -f "$out"/*.wgt

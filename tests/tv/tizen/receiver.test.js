@@ -89,7 +89,7 @@ test('o resumo diz se a TV tem a latencia ultra baixa', () => {
   });
 
   assert.strictEqual(report.split('\n')[0],
-    'app tizen | tocando | WASM Player sim | latencia ultra baixa sim | escolha de decoder nao | 1280x720 | quadros 90 | aceitos 88 | recusados 2 | sem audio | controles 0 | 6000 kbps');
+    'app tizen | tocando | WASM Player sim | latencia ultra baixa sim | escolha de decoder nao | 1280x720 | quadros 90 | aceitos 88 | recusados 2 | sem audio | 6000 kbps');
 });
 
 test('quando a TV tem o player mas nao o lista, a lista e completada com a versao certa', () => {
@@ -133,11 +133,11 @@ test('a config de audio PCM do Thor e reconhecida', () => {
   const audio = Receiver.usableAudio(audioConfigMessage(48000, 2, Protocol.AUDIO_FORMAT_PCM_S16LE));
 
   assert.deepStrictEqual(audio, { sampleRate: 48000, channels: 2 });
-  assert.strictEqual(Receiver.usableAudio(audioConfigMessage(48000, 6, 1)), null);
-  assert.strictEqual(Receiver.usableAudio(audioConfigMessage(48000, 2, 9)), null);
+  assert.strictEqual(Receiver.usableAudio(audioConfigMessage(48000, 6, 1)), Receiver.NO_AUDIO);
+  assert.strictEqual(Receiver.usableAudio(audioConfigMessage(48000, 2, 9)), Receiver.NO_AUDIO);
   assert.ok(Receiver.sameAudio(audio, { sampleRate: 48000, channels: 2 }));
-  assert.ok(!Receiver.sameAudio(audio, null));
-  assert.ok(Receiver.sameAudio(null, null));
+  assert.ok(!Receiver.sameAudio(audio, Receiver.NO_AUDIO));
+  assert.ok(Receiver.sameAudio(Receiver.NO_AUDIO, Receiver.NO_AUDIO));
 });
 
 test('o audio usa a mesma linha do tempo do video e espera o primeiro quadro-chave', () => {
@@ -154,32 +154,11 @@ test('o audio usa a mesma linha do tempo do video e espera o primeiro quadro-cha
   assert.deepStrictEqual(Array.from(packet.bytes), [1, 2, 3, 4]);
 });
 
-test('os controles ligados na TV entram no relatorio com botoes apertados e eixos', () => {
-  const pad = {
-    index: 1,
-    id: 'Mayflash Wiimote PC Adapter (Vendor: 0079 Product: 1802)',
-    mapping: '',
-    buttons: [{ pressed: false }, { pressed: true }, { pressed: false }, { pressed: true }],
-    axes: [0.123, -1, 0.5049]
-  };
-
-  assert.deepStrictEqual(Receiver.describeGamepads([null, pad]), [{
-    index: 1,
-    id: 'Mayflash Wiimote PC Adapter (Vendor: 0079 Product: 1802)',
-    mapping: '',
-    buttons: 4,
-    axes: [0.12, -1, 0.5],
-    pressed: [1, 3]
-  }]);
-  assert.deepStrictEqual(Receiver.describeGamepads(null), []);
-});
-
 test('o anel de pacotes reaproveita a memoria em ordem e so volta ao inicio quando nao cabe', () => {
   const ring = Receiver.createPacketRing(100);
 
   assert.deepStrictEqual([ring.place(40), ring.place(40), ring.place(30), ring.place(10)], [0, 40, 0, 30]);
-  assert.strictEqual(ring.place(101), -1);
-  assert.strictEqual(ring.place(0), -1);
+  assert.throws(() => ring.place(101), RangeError);
 });
 
 test('identifica o navegador da Samsung TV pelo user agent', () => {
@@ -189,15 +168,4 @@ test('identifica o navegador da Samsung TV pelo user agent', () => {
   assert.strictEqual(Receiver.describeBrowser(tizen), 'Tizen 6.0');
   assert.strictEqual(Receiver.describeBrowser(browser), 'Tizen 7.0 SamsungBrowser 5.0 Chrome 94');
   assert.strictEqual(Receiver.describeBrowser('curl/8'), 'navegador desconhecido');
-});
-
-test('o comando do Thor liga e desliga os dados na tela', () => {
-  assert.deepStrictEqual(Receiver.parseControl('{"showStats":true}'), { showStats: true });
-  assert.deepStrictEqual(Receiver.parseControl('{"showStats":false}'), { showStats: false });
-});
-
-test('comandos invalidos sao ignorados', () => {
-  assert.strictEqual(Receiver.parseControl('nao e json'), null);
-  assert.strictEqual(Receiver.parseControl('null'), null);
-  assert.deepStrictEqual(Receiver.parseControl('{"showStats":"sim"}'), {});
 });

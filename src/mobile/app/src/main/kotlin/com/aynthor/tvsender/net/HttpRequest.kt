@@ -8,7 +8,6 @@ class HttpRequest(
     val method: String,
     val path: String,
     val headers: Map<String, String>,
-    val query: Map<String, String> = emptyMap(),
 ) {
     val isWebSocketUpgrade: Boolean
         get() = headers["upgrade"].equals("websocket", ignoreCase = true) && headers.containsKey("sec-websocket-key")
@@ -31,17 +30,8 @@ class HttpRequest(
                 .mapNotNull { line -> line.indexOf(':').takeIf { it > 0 }?.let { line.substring(0, it).trim().lowercase() to line.substring(it + 1).trim() } }
                 .toMap()
             val target = requestLine[1]
-            return HttpRequest(requestLine[0], target.substringBefore('?'), headers, parseQuery(target.substringAfter('?', "")))
+            return HttpRequest(requestLine[0], target.substringBefore('?'), headers)
         }
-
-        fun parseQuery(query: String): Map<String, String> =
-            query.split('&')
-                .filter { it.isNotEmpty() }
-                .mapNotNull { pair ->
-                    val key = pair.substringBefore('=').trim()
-                    if (key.isEmpty()) null else key to pair.substringAfter('=', "").trim()
-                }
-                .toMap()
 
         private fun readHead(input: InputStream): ByteArray {
             val buffer = ByteArrayOutputStream()

@@ -45,12 +45,28 @@ public class TvSenderServiceTests : IDisposable
     {
         await ConnectWifi();
         var apk = CreateApk();
-        _adb.On(OnDevice($"install -r -g \"{apk}\""), stdout: "Performing Streamed Install\nSuccess\n");
+        _adb.On(OnDevice($"install -r -g \"{apk}\""), stdout: "Performing Streamed Install\nSuccess\n")
+            .On(OnDevice("shell pm grant com.aynthor.tvsender android.permission.WRITE_SECURE_SETTINGS"));
 
         var result = await _sender.InstallAsync(apk, default);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1, _adb.CountOf(OnDevice($"install -r -g \"{apk}\"")));
+    }
+
+    [Fact]
+    public async Task Install_lets_the_sender_change_the_lid_setting_and_still_succeeds_if_that_fails()
+    {
+        await ConnectWifi();
+        var apk = CreateApk();
+        var grant = OnDevice("shell pm grant com.aynthor.tvsender android.permission.WRITE_SECURE_SETTINGS");
+        _adb.On(OnDevice($"install -r -g \"{apk}\""), stdout: "Success\n")
+            .On(grant, stderr: "Security exception", exitCode: 1);
+
+        var result = await _sender.InstallAsync(apk, default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, _adb.CountOf(grant));
     }
 
     [Fact]
