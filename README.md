@@ -53,3 +53,16 @@ mesmo comportamento em todas as plataformas:
 - `AynThorManager.Services` — conexão ADB, fila de comandos, arquivos.
 - `AynThorManager.Infrastructure` — execução do `adb` via CliWrap.
 - `AynThorManager.Desktop` — UI em Avalonia + embedding da tela por plataforma.
+
+## Ver o Thor na TV
+
+O app do Thor (`src/mobile`) envia a tela pelo hotspot para o app da TV:
+
+- **Google TV / Android TV (TCL e outras):** `src/tv/android`. Ligue o modo desenvolvedor e a
+  depuração de rede na TV e rode `./src/tv/android/deploy.sh <ip-da-tv>`.
+- **Samsung (Tizen):** `src/tv/tizen`, com `./src/tv/tizen/deploy.sh <ip-da-tv>`.
+
+Na TV Android, depois de ligar a depuração uma vez, o botão **Jogar na TV** do app do Thor instala o app,
+liga o hotspot e leva a TV para ele, sem o PC.
+
+O código comum ao Thor e à TV Android fica em `src/mobile/core`.

@@ -16,23 +16,38 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.view.Display
+import com.aynthor.core.LinkReport
+import com.aynthor.core.StreamEndpoint
+import com.aynthor.tvsender.capture.BitratePolicy
 import com.aynthor.tvsender.capture.PcmAudioStreamer
 import com.aynthor.tvsender.capture.ScreenEncoder
 import com.aynthor.tvsender.net.StreamServer
 import com.aynthor.tvsender.net.ViewerReport
+import com.aynthor.tvsender.remote.HotspotSettings
+import com.aynthor.tvsender.remote.PlayOnTv
+import com.aynthor.tvsender.remote.SystemHotspot
+import com.aynthor.tvsender.remote.ThorPlayOnTvSteps
 import com.aynthor.tvsender.state.MirrorSnapshot
 import com.aynthor.tvsender.state.MirrorState
 import com.aynthor.tvsender.ui.MainActivity
 import com.aynthor.tvsender.video.VideoSize
+import kotlin.concurrent.thread
 
 class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmAudioStreamer.Sink {
     private val state = MirrorState.shared
-    private val server = StreamServer(StreamServer.DEFAULT_PORT, this)
+    private val server = StreamServer(StreamEndpoint.PORT, this, prepareWriter = { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY) })
     private var serverRunning = false
     private val mainThread = Handler(Looper.getMainLooper())
     private var wakeLock: PowerManager.WakeLock? = null
     private val lid by lazy { LidBehavior(this) }
+
+    private var hotspot: SystemHotspot? = null
+    private var tvSetup: Thread? = null
+
+    @Volatile
+    private var tvFrequencyMhz: Int? = null
 
     @Volatile
     private var session: CaptureSession? = null
@@ -42,6 +57,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START_CAPTURE -> startCapture(intent)
+            ACTION_PLAY_ON_TV -> playOnTv()
             ACTION_STOP -> shutDown()
             else -> arm()
         }
@@ -54,24 +70,35 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
     }
 
     override fun onClientsChanged(count: Int) {
-        state.update { it.copy(clients = count) }
+        if (count == 0) tvFrequencyMhz = null
+        val warning = wifiWarning(count)
+        state.update { it.copy(clients = count, wifiWarning = warning) }
         refreshNotification()
     }
 
     override fun onViewerReport(report: ViewerReport) {
-        val warning = WifiClientCheck.warning(this)
+        tvFrequencyMhz = LinkReport.parse(report.details)?.frequencyMhz
+        session?.changeBitrate(BitratePolicy.bitrateFor(tvFrequencyMhz))
+        val warning = wifiWarning(server.clientCount)
         state.update { it.copy(wifiWarning = warning) }
     }
+
+    private fun wifiWarning(viewers: Int): String? =
+        if (viewers > 0 && SystemHotspot.isOn()) {
+            WifiAdvice.warning(WifiClientCheck.homeWifi(this), tvFrequencyMhz)
+        } else {
+            null
+        }
 
     override fun senderDiagnostics(): String = buildString {
         val current = session
         if (current == null) {
             append("sem captura")
         } else {
-            append("video ${current.size.width}x${current.size.height} ${ScreenEncoder.DEFAULT_FRAME_RATE} fps, bitrate ${ScreenEncoder.DEFAULT_BITRATE / 1000} kbps")
+            append("video ${current.size.width}x${current.size.height} ${ScreenEncoder.DEFAULT_FRAME_RATE} fps, bitrate ${current.bitrate / 1000} kbps")
             append("\n${current.audioStatus}")
         }
-        WifiClientCheck.warning(this@MirrorService)?.let { append("\nAVISO: $it") }
+        wifiWarning(server.clientCount)?.let { append("\nAVISO: $it") }
     }
 
     override fun onKeyFrameRequested() {
@@ -113,17 +140,41 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
         enterForeground(capturing = false)
         acquireWakeLock()
         if (session == null) lid.restore()
-        val warning = WifiClientCheck.warning(this)
-        state.update { it.copy(wifiWarning = warning) }
         if (serverRunning) return
         try {
             server.start()
             serverRunning = true
             state.update { it.copy(listening = true, error = null) }
         } catch (error: Exception) {
-            state.update { it.copy(listening = false, error = "Nao foi possivel abrir a porta ${StreamServer.DEFAULT_PORT}: ${error.message}") }
+            state.update { it.copy(listening = false, error = "Nao foi possivel abrir a porta ${StreamEndpoint.PORT}: ${error.message}") }
         }
         refreshNotification()
+    }
+
+    private fun playOnTv() {
+        arm()
+        if (!serverRunning || tvSetup != null) return
+        val credentials = HotspotSettings(this).load() ?: return
+        val ownHotspot = hotspot ?: SystemHotspot(this).also { hotspot = it }
+        val steps = ThorPlayOnTvSteps(this, ownHotspot, credentials, hasViewer = { state.snapshot.clients > 0 })
+        state.update { it.copy(error = null, tvSetup = "Preparando...") }
+        tvSetup = thread(name = "play-on-tv", isDaemon = true) {
+            val failure = try {
+                PlayOnTv(steps) { progress -> state.update { it.copy(tvSetup = progress) } }.run()
+                null
+            } catch (_: InterruptedException) {
+                return@thread
+            } catch (error: Exception) {
+                "Nao deu para jogar na TV: ${error.message}"
+            }
+            mainThread.post { finishTvSetup(ownHotspot, failure) }
+        }
+    }
+
+    private fun finishTvSetup(ownHotspot: SystemHotspot, failure: String?) {
+        if (hotspot !== ownHotspot) return
+        tvSetup = null
+        state.update { it.copy(tvSetup = null, error = failure) }
     }
 
     private fun startCapture(intent: Intent) {
@@ -155,7 +206,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
                 },
                 mainThread,
             )
-            session = CaptureSession.start(granted, size, resources.displayMetrics.densityDpi, this, this)
+            session = CaptureSession.start(granted, size, resources.displayMetrics.densityDpi, BitratePolicy.bitrateFor(tvFrequencyMhz), this, this)
             lid.keepAwakeWhenClosed()
             state.update { it.copy(capturing = true, error = null) }
         } catch (error: Exception) {
@@ -183,6 +234,10 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
 
     private fun releaseResources() {
         endCapture(null)
+        tvSetup?.interrupt()
+        tvSetup = null
+        hotspot?.close()
+        hotspot = null
         server.stop()
         serverRunning = false
         wakeLock?.takeIf { it.isHeld }?.release()
@@ -241,6 +296,7 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
     companion object {
         const val ACTION_ARM = "com.aynthor.tvsender.ARM"
         const val ACTION_START_CAPTURE = "com.aynthor.tvsender.START_CAPTURE"
+        const val ACTION_PLAY_ON_TV = "com.aynthor.tvsender.PLAY_ON_TV"
         const val ACTION_STOP = "com.aynthor.tvsender.STOP"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_PROJECTION_DATA = "projection_data"
@@ -248,6 +304,8 @@ class MirrorService : Service(), StreamServer.Listener, ScreenEncoder.Sink, PcmA
         private const val NOTIFICATION_ID = 1
 
         fun arm(context: Context) = start(context, intentFor(context, ACTION_ARM))
+
+        fun playOnTv(context: Context) = start(context, intentFor(context, ACTION_PLAY_ON_TV))
 
         fun stop(context: Context) = start(context, intentFor(context, ACTION_STOP))
 

@@ -1,5 +1,6 @@
 package com.aynthor.tvsender.net
 
+import com.aynthor.core.StreamMessage
 import com.aynthor.tvsender.state.MirrorSnapshot
 import com.aynthor.tvsender.state.MirrorState
 import com.aynthor.tvsender.video.VideoSize

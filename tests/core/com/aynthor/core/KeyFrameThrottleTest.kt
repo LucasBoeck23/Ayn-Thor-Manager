@@ -1,4 +1,4 @@
-package com.aynthor.tvsender.net
+package com.aynthor.core
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

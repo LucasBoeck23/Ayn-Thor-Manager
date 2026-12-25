@@ -7,8 +7,9 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.projection.MediaProjection
 import android.os.Bundle
+import android.os.Process
 import android.view.Surface
-import com.aynthor.tvsender.net.StreamMessage
+import com.aynthor.core.StreamMessage
 import com.aynthor.tvsender.video.VideoSize
 import kotlin.concurrent.thread
 
@@ -26,7 +27,7 @@ class ScreenEncoder(
     }
 
     data class EncoderSettings(
-        val bitrate: Int = DEFAULT_BITRATE,
+        val bitrate: Int = BitratePolicy.SAFE_BITRATE,
         val frameRate: Int = DEFAULT_FRAME_RATE,
         val keyFrameIntervalSeconds: Int = DEFAULT_KEY_FRAME_INTERVAL_SECONDS,
     )
@@ -64,6 +65,19 @@ class ScreenEncoder(
         val started = Active(encoder, inputSurface, display)
         active = started
         started.worker = thread(name = "screen-encoder", isDaemon = true) { drain(started) }
+    }
+
+    @Volatile
+    var bitrate = settings.bitrate
+        private set
+
+    @Synchronized
+    fun changeBitrate(wanted: Int) {
+        val current = active ?: return
+        if (wanted == bitrate) return
+        runCatching {
+            current.codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, wanted) })
+        }.onSuccess { bitrate = wanted }
     }
 
     fun requestKeyFrame() {
@@ -127,6 +141,7 @@ class ScreenEncoder(
         }
 
     private fun drain(owner: Active) {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
         val encoder = owner.codec
         val info = MediaCodec.BufferInfo()
         try {
@@ -158,7 +173,6 @@ class ScreenEncoder(
     }
 
     companion object {
-        const val DEFAULT_BITRATE = 8_000_000
         const val DEFAULT_FRAME_RATE = 60
         const val DEFAULT_KEY_FRAME_INTERVAL_SECONDS = 10
         private const val KEY_MAX_FPS_TO_ENCODER = "max-fps-to-encoder"

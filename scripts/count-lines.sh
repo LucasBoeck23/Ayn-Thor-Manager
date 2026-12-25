@@ -12,6 +12,7 @@ projects=(
   "tests/desktop/AynThorManager.Services.Tests|cs"
   "tests/desktop/AynThorManager.Infrastructure.Tests|cs"
   "src/mobile|kt"
+  "src/tv/android|kt"
   "tests/mobile|kt"
   "src/tv/tizen|js cc html sh"
   "tests/tv/tizen|js"

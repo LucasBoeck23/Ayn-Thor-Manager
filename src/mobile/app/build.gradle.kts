@@ -46,6 +46,32 @@ android {
     }
 }
 
+abstract class BundleTvApk : DefaultTask() {
+    @get:InputFile
+    abstract val apk: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun bundle() {
+        apk.get().asFile.copyTo(assets.get().file("thor-tv.apk").asFile, overwrite = true)
+    }
+}
+
+val bundleTvApk by tasks.registering(BundleTvApk::class) {
+    dependsOn(":tv:assembleRelease")
+    apk.set(project(":tv").layout.buildDirectory.file("outputs/apk/release/tv-release.apk"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleTvApk, BundleTvApk::assets)
+    }
+}
+
 dependencies {
+    implementation("dev.mobile:dadb:2.0.0")
+    implementation(project(":core"))
     testImplementation("junit:junit:4.13.2")
 }

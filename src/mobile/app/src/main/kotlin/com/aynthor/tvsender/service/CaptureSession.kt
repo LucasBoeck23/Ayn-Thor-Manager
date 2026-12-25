@@ -13,7 +13,11 @@ class CaptureSession private constructor(
     private val audio: PcmAudioStreamer?,
     val audioStatus: String,
 ) {
+    val bitrate: Int get() = encoder.bitrate
+
     fun requestKeyFrame() = encoder.requestKeyFrame()
+
+    fun changeBitrate(wanted: Int) = encoder.changeBitrate(wanted)
 
     fun close() {
         encoder.close()
@@ -25,6 +29,7 @@ class CaptureSession private constructor(
             projection: MediaProjection,
             size: VideoSize,
             densityDpi: Int,
+            bitrate: Int,
             videoSink: ScreenEncoder.Sink,
             audioSink: PcmAudioStreamer.Sink,
         ): CaptureSession {
@@ -35,7 +40,7 @@ class CaptureSession private constructor(
             } catch (error: Exception) {
                 error
             }
-            val encoder = ScreenEncoder(projection, size, densityDpi, ScreenEncoder.EncoderSettings(), videoSink)
+            val encoder = ScreenEncoder(projection, size, densityDpi, ScreenEncoder.EncoderSettings(bitrate = bitrate), videoSink)
             try {
                 encoder.start()
             } catch (error: Exception) {

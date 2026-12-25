@@ -1,7 +1,8 @@
 package com.aynthor.tvsender.capture
 
 import android.media.projection.MediaProjection
-import com.aynthor.tvsender.net.StreamMessage
+import android.os.Process
+import com.aynthor.core.StreamMessage
 import kotlin.concurrent.thread
 
 class PcmAudioStreamer(private val projection: MediaProjection, private val sink: Sink) {
@@ -31,6 +32,7 @@ class PcmAudioStreamer(private val projection: MediaProjection, private val sink
     }
 
     private fun pump(source: GameAudioCapture) {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         val clock = AudioClock(GameAudioCapture.SAMPLE_RATE)
         while (running) {
             val chunk = ByteArray(CHUNK_BYTES)

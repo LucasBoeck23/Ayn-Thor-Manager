@@ -1,8 +1,12 @@
 package com.aynthor.tvsender.net
 
+import com.aynthor.core.KeyFrameThrottle
+import com.aynthor.core.StreamMessage
+import com.aynthor.core.WebSocketProtocol
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.InetAddress
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -74,8 +78,8 @@ class StreamServerTest {
         server.stop()
     }
 
-    private fun openSocket(): Socket {
-        val socket = Socket("127.0.0.1", server.boundPort)
+    private fun openSocket(from: String = "127.0.0.1"): Socket {
+        val socket = Socket(InetAddress.getByName("127.0.0.1"), server.boundPort, InetAddress.getByName(from), 0)
         socket.soTimeout = 3000
         viewers.add(socket)
         return socket
@@ -87,8 +91,8 @@ class StreamServerTest {
         return String(socket.getInputStream().readBytes(), Charsets.ISO_8859_1)
     }
 
-    private fun connectViewer(target: String = "/ws"): Viewer {
-        val socket = openSocket()
+    private fun connectViewer(target: String = "/ws", from: String = "127.0.0.1"): Viewer {
+        val socket = openSocket(from)
         val key = "dGhlIHNhbXBsZSBub25jZQ=="
         socket.getOutputStream().write(
             ("GET $target HTTP/1.1\r\nHost: t\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
@@ -148,7 +152,7 @@ class StreamServerTest {
 
     @Test
     fun everyConnectedViewerReceivesTheStream() {
-        val first = connectViewer()
+        val first = connectViewer(from = "127.0.0.2")
         val second = connectViewer()
         awaitClientCount(2)
 
@@ -162,9 +166,24 @@ class StreamServerTest {
     }
 
     @Test
+    fun aTvThatReconnectsReplacesItsOldConnection() {
+        val stale = connectViewer()
+        awaitClientCount(1)
+
+        val fresh = connectViewer()
+
+        assertEquals(-1, stale.input.read())
+        awaitClientCount(1)
+        server.publishConfig(config)
+        assertArrayEquals(config, fresh.nextMessage())
+    }
+
+    @Test
     fun listenerSeesViewersComeAndGoAndAKeyFrameIsRequestedOnArrival() {
         val viewer = connectViewer()
         awaitClientCount(1)
+        val requestDeadline = System.currentTimeMillis() + 3000
+        while (listener.keyFrameRequests.get() == 0 && System.currentTimeMillis() < requestDeadline) Thread.sleep(10)
         assertTrue(listener.keyFrameRequests.get() >= 1)
 
         viewer.socket.close()

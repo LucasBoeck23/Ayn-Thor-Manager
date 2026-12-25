@@ -1,4 +1,4 @@
-package com.aynthor.tvsender.net
+package com.aynthor.core
 
 class KeyFrameThrottle(private val cooldownMillis: Long = DEFAULT_COOLDOWN_MILLIS) {
     private var lastRequestMillis: Long? = null

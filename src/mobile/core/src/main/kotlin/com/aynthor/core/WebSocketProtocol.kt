@@ -1,4 +1,4 @@
-package com.aynthor.tvsender.net
+package com.aynthor.core
 
 import java.io.EOFException
 import java.io.InputStream
@@ -21,7 +21,7 @@ object WebSocketProtocol {
     private const val MEDIUM_MARKER = 126
     private const val LARGE_MARKER = 127
     private const val MAX_INCOMING_PAYLOAD = 1 shl 20
-    private const val MASK_BYTES = 4
+    const val MASK_BYTES = 4
 
     class Frame(val opcode: Int, val payload: ByteArray)
 
@@ -31,33 +31,38 @@ object WebSocketProtocol {
         return Base64.getEncoder().encodeToString(digest)
     }
 
-    fun encodeFrame(opcode: Int, payload: ByteArray): ByteArray {
+    fun encodeFrame(opcode: Int, payload: ByteArray): ByteArray = header(opcode, payload.size, maskBit = 0) + payload
+
+    fun encodeMaskedFrame(opcode: Int, payload: ByteArray, mask: ByteArray): ByteArray =
+        header(opcode, payload.size, MASK_BIT) + mask + payload.copyOf().also { applyMask(it, mask) }
+
+    private fun header(opcode: Int, length: Int, maskBit: Int): ByteArray {
         val first = (FIN_BIT or opcode).toByte()
-        val length = payload.size
-        val header = when {
-            length <= SMALL_PAYLOAD_LIMIT -> byteArrayOf(first, length.toByte())
+        return when {
+            length <= SMALL_PAYLOAD_LIMIT -> byteArrayOf(first, (maskBit or length).toByte())
             length <= MEDIUM_PAYLOAD_LIMIT ->
-                ByteBuffer.allocate(4).put(first).put(MEDIUM_MARKER.toByte()).putShort(length.toShort()).array()
+                ByteBuffer.allocate(4).put(first).put((maskBit or MEDIUM_MARKER).toByte()).putShort(length.toShort()).array()
             else ->
-                ByteBuffer.allocate(10).put(first).put(LARGE_MARKER.toByte()).putLong(length.toLong()).array()
+                ByteBuffer.allocate(10).put(first).put((maskBit or LARGE_MARKER).toByte()).putLong(length.toLong()).array()
         }
-        return header + payload
     }
 
-    fun readFrame(input: InputStream): Frame {
+    private fun applyMask(payload: ByteArray, mask: ByteArray) {
+        for (index in payload.indices) {
+            payload[index] = (payload[index].toInt() xor mask[index % MASK_BYTES].toInt()).toByte()
+        }
+    }
+
+    fun readFrame(input: InputStream, maxPayload: Int = MAX_INCOMING_PAYLOAD): Frame {
         val first = readByte(input)
         val second = readByte(input)
         val opcode = first and 0x0F
         val masked = second and MASK_BIT != 0
         val length = readLength(input, second and 0x7F)
-        require(length <= MAX_INCOMING_PAYLOAD) { "payload grande demais: $length" }
+        require(length in 0..maxPayload) { "payload grande demais: $length" }
         val mask = if (masked) readFully(input, MASK_BYTES) else null
         val payload = readFully(input, length.toInt())
-        if (mask != null) {
-            for (index in payload.indices) {
-                payload[index] = (payload[index].toInt() xor mask[index % MASK_BYTES].toInt()).toByte()
-            }
-        }
+        if (mask != null) applyMask(payload, mask)
         return Frame(opcode, payload)
     }
 

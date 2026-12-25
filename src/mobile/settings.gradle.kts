@@ -15,4 +15,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ThorTvSender"
-include(":app")
+include(":app", ":core", ":tv")
+project(":tv").projectDir = file("../tv/android")

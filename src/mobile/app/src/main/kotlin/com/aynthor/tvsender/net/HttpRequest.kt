@@ -1,7 +1,6 @@
 package com.aynthor.tvsender.net
 
-import java.io.ByteArrayOutputStream
-import java.io.EOFException
+import com.aynthor.core.HttpHead
 import java.io.InputStream
 
 class HttpRequest(
@@ -13,12 +12,8 @@ class HttpRequest(
         get() = headers["upgrade"].equals("websocket", ignoreCase = true) && headers.containsKey("sec-websocket-key")
 
     companion object {
-        private const val MAX_HEAD_BYTES = 16 * 1024
-        private val HEAD_TERMINATOR = byteArrayOf('\r'.code.toByte(), '\n'.code.toByte(), '\r'.code.toByte(), '\n'.code.toByte())
-
         fun read(input: InputStream): HttpRequest {
-            val head = readHead(input).toString(Charsets.ISO_8859_1)
-            return parse(head)
+            return parse(HttpHead.read(input))
         }
 
         fun parse(head: String): HttpRequest {
@@ -31,19 +26,6 @@ class HttpRequest(
                 .toMap()
             val target = requestLine[1]
             return HttpRequest(requestLine[0], target.substringBefore('?'), headers)
-        }
-
-        private fun readHead(input: InputStream): ByteArray {
-            val buffer = ByteArrayOutputStream()
-            var matched = 0
-            while (matched < HEAD_TERMINATOR.size) {
-                require(buffer.size() < MAX_HEAD_BYTES) { "cabecalho grande demais" }
-                val value = input.read()
-                if (value < 0) throw EOFException("conexao encerrada")
-                buffer.write(value)
-                matched = if (value.toByte() == HEAD_TERMINATOR[matched]) matched + 1 else if (value.toByte() == HEAD_TERMINATOR[0]) 1 else 0
-            }
-            return buffer.toByteArray()
         }
     }
 }

@@ -8,8 +8,15 @@ data class MirrorSnapshot(
     val capturing: Boolean = false,
     val error: String? = null,
     val wifiWarning: String? = null,
+    val tvSetup: String? = null,
 ) {
     val tvWaitingForStream: Boolean get() = listening && clients > 0 && !capturing
+
+    val canPlayOnTv: Boolean get() = !capturing && tvSetup == null
+
+    val canStop: Boolean get() = clients > 0 || capturing || tvSetup != null
+
+    val canEditHotspot: Boolean get() = !canStop
 }
 
 class MirrorState {

@@ -1,5 +1,9 @@
 package com.aynthor.tvsender.net
 
+import com.aynthor.core.KeyFrameThrottle
+import com.aynthor.core.StreamEndpoint
+import com.aynthor.core.StreamMessage
+import com.aynthor.core.WebSocketProtocol
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -15,6 +19,7 @@ class StreamServer(
     private val queueCapacity: Int = DEFAULT_QUEUE_CAPACITY,
     private val clock: () -> Long = System::currentTimeMillis,
     keyFrameCooldownMillis: Long = KeyFrameThrottle.DEFAULT_COOLDOWN_MILLIS,
+    private val prepareWriter: () -> Unit = {},
 ) {
     private val keyFrameThrottle = KeyFrameThrottle(keyFrameCooldownMillis)
 
@@ -27,7 +32,7 @@ class StreamServer(
 
     private val clients = CopyOnWriteArrayList<ClientFeed>()
     private val connections = CopyOnWriteArrayList<Socket>()
-
+    private val viewerSockets = CopyOnWriteArrayList<Socket>()
 
     @Volatile
     private var serverSocket: ServerSocket? = null
@@ -129,7 +134,7 @@ class StreamServer(
             val request = HttpRequest.read(input)
             val output = connection.getOutputStream()
             when {
-                request.isWebSocketUpgrade && request.path == WEBSOCKET_PATH ->
+                request.isWebSocketUpgrade && request.path == StreamEndpoint.WEBSOCKET_PATH ->
                     serveWebSocket(connection, request, input, output)
                 request.method == "GET" && request.path == DIAGNOSTICS_PATH ->
                     respond(output, 200, "text/plain; charset=utf-8", diagnosticsText().toByteArray(Charsets.UTF_8))
@@ -187,9 +192,10 @@ class StreamServer(
         output: OutputStream,
     ) {
         acceptWebSocket(connection, request, output)
-
+        WifiPriority.prioritizeAsVideo(connection)
         connection.keepAlive = true
         connection.soTimeout = VIEWER_IDLE_TIMEOUT_MILLIS
+        replaceStaleViewer(connection)
         val feed = ClientFeed(queueCapacity)
         latestAudioConfig?.let { feed.offerAudioConfig(it) }
         latestConfig?.let { feed.offerConfig(it) }
@@ -203,12 +209,19 @@ class StreamServer(
         } finally {
             feed.close()
             clients.remove(feed)
+            viewerSockets.remove(connection)
             writer.join(WRITER_JOIN_MILLIS)
             listener.onClientsChanged(clients.size)
         }
     }
 
+    private fun replaceStaleViewer(connection: Socket) {
+        viewerSockets.filter { it.inetAddress == connection.inetAddress }.forEach { runCatching { it.close() } }
+        viewerSockets.add(connection)
+    }
+
     private fun writeLoop(feed: ClientFeed, connection: Socket, output: OutputStream) {
+        prepareWriter()
         try {
             while (true) {
                 val message = feed.take() ?: return
@@ -243,7 +256,7 @@ class StreamServer(
     }
 
     private fun isKeyFrameRequest(payload: ByteArray): Boolean =
-        payload.size <= MAX_KEY_FRAME_REQUEST_BYTES && String(payload, Charsets.UTF_8).trim() == KEY_FRAME_REQUEST
+        payload.size <= MAX_KEY_FRAME_REQUEST_BYTES && String(payload, Charsets.UTF_8).trim() == StreamEndpoint.KEY_FRAME_REQUEST
 
     private fun acceptReport(report: ViewerReport) {
         latestReport = report
@@ -252,12 +265,9 @@ class StreamServer(
     }
 
     companion object {
-        const val DEFAULT_PORT = 8080
         const val DEFAULT_QUEUE_CAPACITY = 45
-        const val WEBSOCKET_PATH = "/ws"
         const val DIAGNOSTICS_PATH = "/diag"
         private const val MAX_KEY_FRAME_REQUEST_BYTES = 64
-        const val KEY_FRAME_REQUEST = "{\"keyframe\":true}"
         const val VIEWER_IDLE_TIMEOUT_MILLIS = 10_000
         const val SEND_BUFFER_BYTES = 64 * 1024
         private const val HEAD_TIMEOUT_MILLIS = 5000

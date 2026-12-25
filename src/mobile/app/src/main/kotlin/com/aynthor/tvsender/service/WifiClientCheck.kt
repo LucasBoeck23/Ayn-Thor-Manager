@@ -6,13 +6,8 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 
 object WifiClientCheck {
-    fun warning(context: Context): String? {
-        if (!isWifiClientConnected(context)) return null
-        val frequency = clientFrequencyMhz(context)
-        val band = frequency?.let { " em $it MHz" } ?: ""
-        return "O Wi-Fi do Thor esta conectado em outra rede$band. O hotspot divide o radio e o canal com ela. " +
-            "Desligue o Wi-Fi do Thor (deixe so o hotspot) durante a transmissao."
-    }
+    fun homeWifi(context: Context): WifiAdvice.ThorWifi? =
+        if (isWifiClientConnected(context)) WifiAdvice.ThorWifi(clientFrequencyMhz(context)) else null
 
     private fun isWifiClientConnected(context: Context): Boolean {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false

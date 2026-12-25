@@ -11,6 +11,8 @@ object NetworkAddresses {
     fun isHotspotInterface(name: String): Boolean =
         hotspotPrefixes.any { name.lowercase().startsWith(it) }
 
+    fun isWifiInterface(name: String): Boolean = isHotspotInterface(name) || name.lowercase().startsWith("wlan")
+
     fun sortHotspotFirst(addresses: List<LocalAddress>): List<LocalAddress> =
         addresses.sortedBy { if (isHotspotInterface(it.interfaceName)) 0 else 1 }
 

@@ -1,4 +1,4 @@
-package com.aynthor.tvsender.net
+package com.aynthor.core
 
 import java.io.ByteArrayInputStream
 import java.io.EOFException

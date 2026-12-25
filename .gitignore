@@ -76,6 +76,9 @@ src/mobile/**/.kotlin/
 src/mobile/**/build/
 local.properties
 
+# Android TV (src/tv/android)
+src/tv/android/build/
+
 # Tizen (src/tv/tizen)
 src/tv/tizen/build/
 

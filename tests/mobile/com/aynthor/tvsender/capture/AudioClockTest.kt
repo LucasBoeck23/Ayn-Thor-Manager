@@ -1,6 +1,6 @@
 package com.aynthor.tvsender.capture
 
-import com.aynthor.tvsender.net.StreamMessage
+import com.aynthor.core.StreamMessage
 import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
 import org.junit.Test
