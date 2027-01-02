@@ -34,6 +34,14 @@
             <Setter Property="Foreground" Value="#e0e0e0" />
         </Style>
 
+        <Style Selector="Button.selected">
+            <Setter Property="Background" Value="#00d4ff" />
+            <Setter Property="Foreground" Value="Black" />
+        </Style>
+        <Style Selector="Button.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#00d4ff" />
+            <Setter Property="Foreground" Value="Black" />
+        </Style>
         <Style Selector="Button.primary">
             <Setter Property="Background" Value="#00d4ff" />
             <Setter Property="Foreground" Value="Black" />

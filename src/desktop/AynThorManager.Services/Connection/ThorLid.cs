@@ -12,7 +12,7 @@ public sealed class ThorLid(DeviceConnection device)
     {
         var current = await device.RunCheckedAsync($"shell settings get global {Setting}", Timeout, ct);
         if (!current.IsSuccess
-            || !int.TryParse(current.Value!.StandardOutput.Trim(), out var value)
+            || !int.TryParse(current.Value.StandardOutput.Trim(), out var value)
             || value == StaysAwakeWhenClosed)
             return;
 

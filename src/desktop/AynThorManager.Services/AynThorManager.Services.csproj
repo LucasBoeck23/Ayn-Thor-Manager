@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AynThorManager.Core\AynThorManager.Core.csproj" />
+    <ProjectReference Include="..\AynThorManager.Domain\AynThorManager.Domain.csproj" />
   </ItemGroup>
 
 </Project>

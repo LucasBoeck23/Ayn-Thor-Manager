@@ -1,3 +1,4 @@
+using AynThorManager.Domain.Compartilhado;
 ﻿using AynThorManager.Core.Interfaces;
 using AynThorManager.Core.Models;
 using Microsoft.Extensions.Logging;
@@ -23,12 +24,12 @@ public sealed class CommandQueue(
         }
         catch (OperationCanceledException)
         {
-            return Result<CommandResult>.Failure(new Error("COMMAND_CANCELLED", $"Command '{command.Description}' was cancelled."));
+            return Result<CommandResult>.Failure(new Erro("COMMAND_CANCELLED", $"Command '{command.Description}' was cancelled."));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "{Description} failed", command.Description);
-            return Result<CommandResult>.Failure(new Error("COMMAND_EXECUTION_FAILED", ex.Message));
+            return Result<CommandResult>.Failure(new Erro("COMMAND_EXECUTION_FAILED", ex.Message));
         }
         finally
         {

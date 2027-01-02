@@ -1,3 +1,5 @@
+using AynThorManager.Domain.Dispositivo;
+using AynThorManager.Domain.Compartilhado;
 using AynThorManager.Core.Interfaces;
 using AynThorManager.Core.Models;
 using Microsoft.Extensions.Logging;
@@ -15,52 +17,55 @@ public sealed class DeviceConnection(
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
     private readonly TimeSpan _pollInterval = pollInterval ?? TimeSpan.FromMilliseconds(500);
 
-    private readonly object _lock = new();
-    private ThorDevice? _current;
+    private readonly SessaoDoDispositivo _sessao = new();
 
-    public ThorDevice? Current { get { lock (_lock) return _current; } }
+    public ThorDevice? Current => _sessao.Atual;
 
-    public bool IsConnected => Current is not null;
+    public bool IsConnected => _sessao.EstaConectado;
 
-    public event Action<ThorDevice?>? StateChanged;
+    public event Action<ThorDevice?>? StateChanged
+    {
+        add => _sessao.Mudou += value;
+        remove => _sessao.Mudou -= value;
+    }
 
     private async Task<IReadOnlyList<AdbDeviceEntry>> ListDevicesAsync(CancellationToken ct)
     {
         var result = await RawAsync("devices -l", QuickTimeout, ct);
-        return result.IsSuccess ? AdbOutputParser.ParseDevices(result.Value!.StandardOutput) : [];
+        return result.IsSuccess ? AdbOutputParser.ParseDevices(result.Value.StandardOutput) : [];
     }
 
     public async Task<Result<ThorDevice>> PrepareUsbTcpipAsync(CancellationToken ct)
     {
         var usb = (await ListDevicesAsync(ct))
-            .FirstOrDefault(d => d.Transport == DeviceTransport.Usb);
-
-        if (usb is null)
-            return Fail("USB_NOT_FOUND",
-                "Nenhum Thor encontrado via USB. Conecte o cabo e ative a Depuração USB no Thor.");
-
-        if (usb is { State: "unauthorized" })
-            return Fail("UNAUTHORIZED",
-                "Aceite o pedido de Depuração USB na tela do Thor e tente de novo.");
-
-        if (!usb.IsReady)
-            return Fail("USB_NOT_READY", $"O Thor via USB não está pronto (estado: {usb.State}).");
-
+            .FirstOrDefault(d => d.Transport == TipoDeTransporte.Usb);
+            
+        return usb switch
+        {
+            null => Fail("USB_NOT_FOUND",
+                "Nenhum Thor encontrado via USB. Conecte o cabo e ative a Depuração USB no Thor."),
+            { State: "unauthorized" } => Fail("UNAUTHORIZED",
+                "Aceite o pedido de Depuração USB na tela do Thor e tente de novo."),
+            { IsReady: false } => Fail("USB_NOT_READY",
+                $"O Thor via USB não está pronto (estado: {usb.State})."),
+            _ => await SwitchToTcpipAsync(usb, ct),
+        };
+    }
+    private async Task<Result<ThorDevice>> SwitchToTcpipAsync(AdbDeviceEntry usb, CancellationToken ct)
+    {
         var tcpip = RequireSuccess(await RawAsync($"-s {usb.Serial} tcpip {DefaultAdbPort}", QuickTimeout, ct), null);
         if (!tcpip.IsSuccess)
-            return Fail("TCPIP_FAILED", $"Não foi possível preparar o modo sem fio: {tcpip.Error!.Message}");
-
+            return Fail("TCPIP_FAILED", $"Não foi possível preparar o modo sem fio: {tcpip.Error.Message}");
         logger.LogInformation("Thor {Serial} switched to tcpip:{Port}", usb.Serial, DefaultAdbPort);
-        return Result<ThorDevice>.Success(new ThorDevice(usb.Serial, DeviceTransport.Usb, usb.Model?.Replace('_', ' ') ?? "Android"));
+        return Result<ThorDevice>.Success(new ThorDevice(new NumeroDeSerie(usb.Serial), TipoDeTransporte.Usb, usb.Model?.Replace('_', ' ') ?? "Android"));
     }
-
     public async Task<Result<ThorDevice>> ConnectAsync(string target, CancellationToken ct)
     {
         var connect = await RawAsync($"connect {target}", ConnectTimeout, ct);
         if (!connect.IsSuccess)
             return Fail("CONNECTION_FAILED", $"Não foi possível conectar em {target}.");
 
-        var connectResult = connect.Value!;
+        var connectResult = connect.Value;
         if (IsExecutorTimeout(connectResult))
             return Fail("TIMEOUT", $"O Thor não respondeu em {target}. Confira se ele está na mesma rede e com a tela ligada.");
 
@@ -69,15 +74,11 @@ public sealed class DeviceConnection(
             || output.Contains("failed to connect", StringComparison.OrdinalIgnoreCase))
             return Fail("CONNECTION_FAILED", $"Não foi possível conectar em {target}: {output}");
 
-        AdbDeviceEntry? entry = null;
-        for (var attempt = 0; attempt < ReadyPollAttempts; attempt++)
+        var entry = await FindEntryAsync(target, ct);
+        for (var attempt = 1; !IsSettled(entry) && attempt < ReadyPollAttempts; attempt++)
         {
-            if (attempt > 0)
-                await Task.Delay(_pollInterval, ct);
-
-            entry = PickForSerial(await ListDevicesAsync(ct), target);
-            if (entry is { IsReady: true } or { State: "unauthorized" })
-                break;
+            await Task.Delay(_pollInterval, ct);
+            entry = await FindEntryAsync(target, ct);
         }
 
         if (entry is { IsReady: true })
@@ -89,19 +90,25 @@ public sealed class DeviceConnection(
         return Fail("CONNECTION_FAILED", $"Não foi possível conectar ao Thor em {target}. Verifique se ele está na mesma rede e tente de novo.");
     }
 
+    private async Task<AdbDeviceEntry?> FindEntryAsync(string target, CancellationToken ct) =>
+        PickForSerial(await ListDevicesAsync(ct), target);
+
+    private static bool IsSettled(AdbDeviceEntry? entry) =>
+        entry is { IsReady: true } or { State: "unauthorized" };
+
     public async Task<Result<CommandResult>> RunAsync(string arguments, TimeSpan timeout, CancellationToken ct)
     {
         var device = Current;
         if (device is null)
-            return Result<CommandResult>.Failure(new Error("DEVICE_NOT_CONNECTED", "O Thor não está conectado."));
+            return Result<CommandResult>.Failure(new Erro("DEVICE_NOT_CONNECTED", "O Thor não está conectado."));
 
         var result = await RawAsync($"-s {device.Serial} {arguments}", timeout, ct);
 
-        if (result.IsSuccess && AdbOutputParser.IsDeviceLost(result.Value!.StandardError))
+        if (result.IsSuccess && AdbOutputParser.IsDeviceLost(result.Value.StandardError))
         {
             logger.LogWarning("Device {Serial} lost: {Error}", device.Serial, result.Value.StandardError.Trim());
             ClearIfCurrent(device);
-            return Result<CommandResult>.Failure(new Error("DEVICE_LOST", "A conexão com o Thor caiu."));
+            return Result<CommandResult>.Failure(new Erro("DEVICE_LOST", "A conexão com o Thor caiu."));
         }
 
         return result;
@@ -116,12 +123,12 @@ public sealed class DeviceConnection(
         if (!result.IsSuccess)
             return result;
 
-        var output = result.Value!;
+        var output = result.Value;
         var succeeded = output.Success
             && (expectedOutput is null || output.StandardOutput.Contains(expectedOutput, StringComparison.OrdinalIgnoreCase));
         return succeeded
             ? result
-            : Result<CommandResult>.Failure(new Error("COMMAND_FAILED", FirstLine(output.StandardError, output.StandardOutput)));
+            : Result<CommandResult>.Failure(new Erro("COMMAND_FAILED", FirstLine(output.StandardError, output.StandardOutput)));
     }
 
     private static string FirstLine(string primary, string fallback)
@@ -152,35 +159,15 @@ public sealed class DeviceConnection(
 
     private Result<ThorDevice> Adopt(AdbDeviceEntry entry)
     {
-        var device = new ThorDevice(entry.Serial, entry.Transport, entry.Model?.Replace('_', ' ') ?? "Android");
+        var device = new ThorDevice(new NumeroDeSerie(entry.Serial), entry.Transport, entry.Model?.Replace('_', ' ') ?? "Android");
         logger.LogInformation("Using device {Serial} ({Transport}, {Model})", device.Serial, device.Transport, device.Model);
         SetCurrent(device);
         return Result<ThorDevice>.Success(device);
     }
 
-    private void SetCurrent(ThorDevice? device)
-    {
-        lock (_lock)
-        {
-            if (_current == device)
-                return;
-            _current = device;
-        }
+    private void SetCurrent(ThorDevice device) => _sessao.Conectar(device);
 
-        StateChanged?.Invoke(device);
-    }
+    private void ClearIfCurrent(ThorDevice device) => _sessao.Perder(device);
 
-    private void ClearIfCurrent(ThorDevice device)
-    {
-        lock (_lock)
-        {
-            if (_current != device)
-                return;
-            _current = null;
-        }
-
-        StateChanged?.Invoke(null);
-    }
-
-    private static Result<ThorDevice> Fail(string code, string message) => Result<ThorDevice>.Failure(new Error(code, message));
+    private static Result<ThorDevice> Fail(string code, string message) => Result<ThorDevice>.Failure(new Erro(code, message));
 }

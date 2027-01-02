@@ -1,3 +1,4 @@
+using AynThorManager.Domain.Compartilhado;
 using AynThorManager.Core.Models;
 using AynThorManager.Services.Connection;
 using Microsoft.Extensions.Logging;
@@ -32,8 +33,8 @@ public sealed class MoonlightClient(
         var result = await device.RunCheckedAsync(LaunchArgs, LaunchTimeout, ct);
         if (!result.IsSuccess)
         {
-            logger.LogWarning("Could not open Moonlight: {Error}", result.Error!.Message);
-            return Result.Failure(new Error("MOONLIGHT_LAUNCH_FAILED",
+            logger.LogWarning("Could not open Moonlight: {Error}", result.Error.Message);
+            return Result.Failure(new Erro("MOONLIGHT_LAUNCH_FAILED",
                 $"Não foi possível abrir o Moonlight no Thor: {result.Error.Message}"));
         }
 

@@ -1,80 +1,51 @@
 using AynThorManager.Core.Interfaces;
+using AynThorManager.Desktop.ViewModels;
 using AynThorManager.Infrastructure.Adb;
 using AynThorManager.Infrastructure.Network;
-using AynThorManager.Infrastructure.Streaming;
 using AynThorManager.Infrastructure.Settings;
+using AynThorManager.Infrastructure.Streaming;
 using AynThorManager.Infrastructure.Tv;
 using AynThorManager.Services.Adb;
 using AynThorManager.Services.Connection;
 using AynThorManager.Services.Streaming;
 using AynThorManager.Services.Telemetry;
 using AynThorManager.Services.Tv;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace AynThorManager.Desktop.Composition;
 
-public sealed class AppServices
+public static class AppServices
 {
-    public DeviceConnection Device { get; }
-    public DirectConnectionService DirectConnection { get; }
-    public NetworkMonitor NetworkMonitor { get; }
-    public StreamingService Streaming { get; }
-    public ReverseStreamingService ReverseStreaming { get; }
-    public ISecretStore Secrets { get; }
-    public TvSenderService TvSender { get; }
-    public SenderApkLocator SenderApk { get; }
-
-    private AppServices(
-        DeviceConnection device,
-        DirectConnectionService directConnection,
-        NetworkMonitor networkMonitor,
-        StreamingService streaming,
-        ReverseStreamingService reverseStreaming,
-        ISecretStore secrets,
-        TvSenderService tvSender,
-        SenderApkLocator senderApk)
-    {
-        Device = device;
-        DirectConnection = directConnection;
-        NetworkMonitor = networkMonitor;
-        Streaming = streaming;
-        ReverseStreaming = reverseStreaming;
-        Secrets = secrets;
-        TvSender = tvSender;
-        SenderApk = senderApk;
-    }
-
-    public static async Task<AppServices> CreateAsync()
+    public static async Task<ServiceProvider> BuildAsync()
     {
         var adbPath = await Task.Run(() => AdbLocator.ResolveAsync(AdbLocator.DefaultCandidates()));
-        var options = Options.Create(new AdbOptions { AdbPath = adbPath });
 
-        var executor = new AdbCommandExecutor(options, NullLogger<AdbCommandExecutor>.Instance);
-        var queue = new CommandQueue(executor, NullLogger<CommandQueue>.Instance);
-        var device = new DeviceConnection(queue, NullLogger<DeviceConnection>.Instance);
-
-        var directConnection = new DirectConnectionService(
-            device, new WifiConnectionService(), NullLogger<DirectConnectionService>.Instance);
-        var networkMonitor = new NetworkMonitor(device, NullLogger<NetworkMonitor>.Instance);
-        var streaming = new StreamingService(
-            device, new ScrcpyMirror(), networkMonitor, NullLogger<StreamingService>.Instance);
-
-        var moonlight = new MoonlightClient(device, NullLogger<MoonlightClient>.Instance);
-        var reverseStreaming = new ReverseStreamingService(
-            device,
-            streaming,
-            new SunshinePrerequisites(),
-            moonlight,
-            new SunshineHost(),
-            NullLogger<ReverseStreamingService>.Instance);
-
-        var secrets = new SecretToolStore();
-        var tvSender = new TvSenderService(device, NullLogger<TvSenderService>.Instance);
-        var senderApk = new SenderApkLocator();
-
-        return new AppServices(
-            device, directConnection, networkMonitor, streaming, reverseStreaming,
-            secrets, tvSender, senderApk);
+        return new ServiceCollection()
+            .AddSingleton(Options.Create(new AdbOptions { AdbPath = adbPath }))
+            .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
+            .AddSingleton<IAdbCommandExecutor, AdbCommandExecutor>()
+            .AddSingleton<ICommandQueue, CommandQueue>()
+            .AddSingleton<IWifiConnection, WifiConnectionService>()
+            .AddSingleton<IScreenMirror, ScrcpyMirror>()
+            .AddSingleton<ISunshinePrerequisites, SunshinePrerequisites>()
+            .AddSingleton<IGameStreamHost, SunshineHost>()
+            .AddSingleton<ISecretStore, SecretToolStore>()
+            .AddSingleton<SenderApkLocator>()
+            .AddSingleton<DeviceConnection>()
+            .AddSingleton<DirectConnectionService>()
+            .AddSingleton<NetworkMonitor>()
+            .AddSingleton<MoonlightClient>()
+            .AddSingleton<StreamingService>()
+            .AddSingleton<ReverseStreamingService>()
+            .AddSingleton<TvSenderService>()
+            .AddSingleton<ConnectionViewModel>()
+            .AddSingleton<NetStatsViewModel>()
+            .AddSingleton<StreamViewModel>()
+            .AddSingleton<TvSenderViewModel>()
+            .AddSingleton<MainViewModel>()
+            .BuildServiceProvider();
     }
 }

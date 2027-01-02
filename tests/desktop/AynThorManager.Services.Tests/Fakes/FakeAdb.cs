@@ -1,3 +1,4 @@
+using AynThorManager.Domain.Compartilhado;
 using AynThorManager.Core.Interfaces;
 using AynThorManager.Core.Models;
 
@@ -15,7 +16,7 @@ internal sealed class FakeAdb : ICommandQueue
             new CommandResult(exitCode == 0, stdout, stderr, exitCode, TimeSpan.FromMilliseconds(5))));
 
     public FakeAdb OnQueueFailure(string arguments, string code = "COMMAND_EXECUTION_FAILED") =>
-        Add(arguments, () => Result<CommandResult>.Failure(new Error(code, "fake failure")));
+        Add(arguments, () => Result<CommandResult>.Failure(new Erro(code, "fake failure")));
 
     public FakeAdb OnTimeout(string arguments) =>
         On(arguments, stderr: "Command timed out after 10 seconds", exitCode: -1);

@@ -100,7 +100,7 @@ public class MoonlightClientTests
         var result = await _moonlight.LaunchAsync(default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("MOONLIGHT_LAUNCH_FAILED", result.Error!.Code);
+        Assert.Equal("MOONLIGHT_LAUNCH_FAILED", result.Error.Code);
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class MoonlightClientTests
         var result = await _moonlight.LaunchAsync(default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("MOONLIGHT_LAUNCH_FAILED", result.Error!.Code);
+        Assert.Equal("MOONLIGHT_LAUNCH_FAILED", result.Error.Code);
         Assert.Empty(_adb.Calls);
     }
 }

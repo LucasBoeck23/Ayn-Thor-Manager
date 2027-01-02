@@ -1,3 +1,4 @@
+using AynThorManager.Domain.Dispositivo;
 using AynThorManager.Services.Connection;
 using AynThorManager.Services.Tests.Fakes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -26,9 +27,21 @@ public class WifiConnectTests
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(new ThorDevice(WifiSerial, DeviceTransport.Wifi, "AYN Thor"), result.Value);
+        Assert.Equal(new ThorDevice(new NumeroDeSerie(WifiSerial), TipoDeTransporte.Wifi, "AYN Thor"), result.Value);
         Assert.Equal(result.Value, _connection.Current);
         Assert.Equal([result.Value], _events);
+    }
+
+    [Fact]
+    public async Task A_device_that_is_already_ready_does_not_wait_for_the_poll_interval()
+    {
+        var connection = new DeviceConnection(_adb, NullLogger<DeviceConnection>.Instance, pollInterval: TimeSpan.FromMinutes(1));
+        _adb.On($"connect {WifiSerial}", ConnectedTo(WifiSerial))
+            .On("devices -l", Devices(WifiLine(WifiSerial)));
+
+        var result = await connection.ConnectAsync(WifiSerial, default).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
@@ -40,7 +53,7 @@ public class WifiConnectTests
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(DeviceTransport.Wifi, result.Value!.Transport);
+        Assert.Equal(TipoDeTransporte.Wifi, result.Value.Transport);
     }
 
     [Fact]
@@ -64,8 +77,8 @@ public class WifiConnectTests
 
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
-        Assert.Equal(WifiSerial, result.Value!.Serial);
-        Assert.NotEqual(UsbSerial, result.Value.Serial);
+        Assert.Equal(WifiSerial, result.Value.Serial.Valor);
+        Assert.NotEqual(UsbSerial, result.Value.Serial.Valor);
     }
 
     [Fact]
@@ -79,7 +92,7 @@ public class WifiConnectTests
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(WifiSerial, result.Value!.Serial);
+        Assert.Equal(WifiSerial, result.Value.Serial.Valor);
         Assert.Equal(1, _adb.CountOf("devices -l"));
     }
 
@@ -94,7 +107,7 @@ public class WifiConnectTests
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(WifiSerial, result.Value!.Serial);
+        Assert.Equal(WifiSerial, result.Value.Serial.Valor);
     }
 
     [Fact]
@@ -117,7 +130,7 @@ public class WifiConnectTests
 
         var result = await _connection.ConnectAsync("192.168.1.250:5555", default);
 
-        Assert.Equal("CONNECTION_FAILED", result.Error!.Code);
+        Assert.Equal("CONNECTION_FAILED", result.Error.Code);
         Assert.Contains("No route to host", result.Error.Message);
         Assert.Equal(0, _adb.CountOf("devices -l"));
     }
@@ -129,7 +142,7 @@ public class WifiConnectTests
 
         var result = await _connection.ConnectAsync("192.168.1.17:5555", default);
 
-        Assert.Equal("CONNECTION_FAILED", result.Error!.Code);
+        Assert.Equal("CONNECTION_FAILED", result.Error.Code);
         Assert.Contains("Connection refused", result.Error.Message);
         Assert.Equal(0, _adb.CountOf("devices -l"));
     }
@@ -141,7 +154,7 @@ public class WifiConnectTests
 
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
-        Assert.Equal("CONNECTION_FAILED", result.Error!.Code);
+        Assert.Equal("CONNECTION_FAILED", result.Error.Code);
     }
 
     [Fact]
@@ -151,7 +164,7 @@ public class WifiConnectTests
 
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
-        Assert.Equal("TIMEOUT", result.Error!.Code);
+        Assert.Equal("TIMEOUT", result.Error.Code);
         Assert.Equal(0, _adb.CountOf("devices -l"));
     }
 
@@ -163,7 +176,7 @@ public class WifiConnectTests
 
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
-        Assert.Equal("CONNECTION_FAILED", result.Error!.Code);
+        Assert.Equal("CONNECTION_FAILED", result.Error.Code);
         Assert.Null(_connection.Current);
         Assert.Equal(6, _adb.CountOf("devices -l"));
     }
@@ -176,7 +189,7 @@ public class WifiConnectTests
 
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
-        Assert.Equal("CONNECTION_FAILED", result.Error!.Code);
+        Assert.Equal("CONNECTION_FAILED", result.Error.Code);
         Assert.Null(_connection.Current);
     }
 
@@ -188,7 +201,7 @@ public class WifiConnectTests
 
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
-        Assert.Equal("UNAUTHORIZED", result.Error!.Code);
+        Assert.Equal("UNAUTHORIZED", result.Error.Code);
         Assert.Contains("tela do Thor", result.Error.Message);
         Assert.Null(_connection.Current);
     }
@@ -200,7 +213,7 @@ public class WifiConnectTests
 
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
-        Assert.Equal("CONNECTION_FAILED", result.Error!.Code);
+        Assert.Equal("CONNECTION_FAILED", result.Error.Code);
     }
 
     [Fact]
@@ -215,7 +228,7 @@ public class WifiConnectTests
         var result = await _connection.ConnectAsync("192.168.1.250:5555", default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(WifiSerial, _connection.Current!.Serial);
+        Assert.Equal(WifiSerial, _connection.Current!.Serial.Valor);
         Assert.Empty(_events);
     }
 }

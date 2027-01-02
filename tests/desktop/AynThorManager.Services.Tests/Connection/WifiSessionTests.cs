@@ -1,3 +1,4 @@
+using AynThorManager.Domain.Dispositivo;
 using AynThorManager.Services.Connection;
 using AynThorManager.Services.Tests.Fakes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -30,7 +31,7 @@ public class WifiSessionTests
     {
         var result = await _connection.RunAsync("shell echo ok", TimeSpan.FromSeconds(1), default);
 
-        Assert.Equal("DEVICE_NOT_CONNECTED", result.Error!.Code);
+        Assert.Equal("DEVICE_NOT_CONNECTED", result.Error.Code);
         Assert.Empty(_adb.Calls);
     }
 
@@ -42,7 +43,7 @@ public class WifiSessionTests
 
         var result = await _connection.RunAsync("shell echo ok", TimeSpan.FromSeconds(1), default);
 
-        Assert.True(result.Value!.Success);
+        Assert.True(result.Value.Success);
         Assert.Equal($"-s {WifiSerial} shell echo ok", _adb.Calls[^1]);
     }
 
@@ -63,7 +64,7 @@ public class WifiSessionTests
 
         var result = await _connection.RunAsync("shell echo ok", TimeSpan.FromSeconds(1), default);
 
-        Assert.Equal("DEVICE_LOST", result.Error!.Code);
+        Assert.Equal("DEVICE_LOST", result.Error.Code);
         Assert.Null(_connection.Current);
         Assert.Equal([null], _events);
     }
@@ -78,7 +79,7 @@ public class WifiSessionTests
 
         var result = await _connection.RunAsync("shell echo ok", TimeSpan.FromSeconds(1), default);
 
-        Assert.Equal("DEVICE_NOT_CONNECTED", result.Error!.Code);
+        Assert.Equal("DEVICE_NOT_CONNECTED", result.Error.Code);
         Assert.Equal(callsAfterDrop, _adb.Calls.Count);
     }
 
@@ -91,7 +92,7 @@ public class WifiSessionTests
         var result = await _connection.RunAsync("shell ls /naoexiste", TimeSpan.FromSeconds(1), default);
 
         Assert.True(result.IsSuccess);
-        Assert.False(result.Value!.Success);
+        Assert.False(result.Value.Success);
         Assert.NotNull(_connection.Current);
         Assert.Empty(_events);
     }
@@ -104,7 +105,7 @@ public class WifiSessionTests
 
         var result = await _connection.RunAsync("shell echo ok", TimeSpan.FromSeconds(1), default);
 
-        Assert.False(result.Value!.Success);
+        Assert.False(result.Value.Success);
         Assert.NotNull(_connection.Current);
     }
 
@@ -118,6 +119,6 @@ public class WifiSessionTests
         var result = await _connection.ConnectAsync(WifiSerial, default);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(WifiSerial, _connection.Current!.Serial);
+        Assert.Equal(WifiSerial, _connection.Current!.Serial.Valor);
     }
 }

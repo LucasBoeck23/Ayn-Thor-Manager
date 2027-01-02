@@ -1,3 +1,5 @@
+using AynThorManager.Domain.Dispositivo;
+using AynThorManager.Domain.Compartilhado;
 using AynThorManager.Core.Interfaces;
 using AynThorManager.Core.Models;
 using Microsoft.Extensions.Logging;
@@ -24,12 +26,12 @@ public sealed class DirectConnectionService(
     public async Task<Result<ThorDevice>> ConnectAsync(string ssid, string password, CancellationToken ct)
     {
         if (_active)
-            return Result<ThorDevice>.Failure(new Error("ALREADY_ACTIVE", "A conexão direta já está ativa."));
+            return Result<ThorDevice>.Failure(new Erro("ALREADY_ACTIVE", "A conexão direta já está ativa."));
 
         ssid = ssid.Trim();
         password = password.Trim();
         if (ssid.Length == 0)
-            return Result<ThorDevice>.Failure(new Error("NO_SSID", "Informe o nome (SSID) do hotspot do Thor."));
+            return Result<ThorDevice>.Failure(new Erro("NO_SSID", "Informe o nome (SSID) do hotspot do Thor."));
 
         Report($"Conectando à rede \"{ssid}\" do Thor...");
 
@@ -37,7 +39,7 @@ public sealed class DirectConnectionService(
         if (!ok)
         {
             await CleanupAsync(ct);
-            return Result<ThorDevice>.Failure(new Error("WIFI_FAILED", error ?? "Falha ao conectar à rede do Thor."));
+            return Result<ThorDevice>.Failure(new Erro("WIFI_FAILED", error ?? "Falha ao conectar à rede do Thor."));
         }
 
         _active = true;
@@ -51,10 +53,10 @@ public sealed class DirectConnectionService(
     public async Task<Result<ThorDevice>> DiscoverAndConnectAsync(CancellationToken ct)
     {
         if (_thorIp is null)
-            return Result<ThorDevice>.Failure(new Error("NOT_ACTIVE", "Conecte-se à rede do Thor primeiro."));
+            return Result<ThorDevice>.Failure(new Erro("NOT_ACTIVE", "Conecte-se à rede do Thor primeiro."));
 
         if (_busy)
-            return Result<ThorDevice>.Failure(new Error("BUSY", "Conexão em andamento, aguarde."));
+            return Result<ThorDevice>.Failure(new Erro("BUSY", "Conexão em andamento, aguarde."));
 
         _busy = true;
         try
@@ -65,7 +67,7 @@ public sealed class DirectConnectionService(
             var result = await device.ConnectAsync($"{ip}:{AdbPort}", ct);
             if (!result.IsSuccess)
             {
-                Report($"Thor em {ip}, mas não consegui conectar ao ADB.\n{result.Error!.Message}\n" +
+                Report($"Thor em {ip}, mas não consegui conectar ao ADB.\n{result.Error.Message}\n" +
                        "Prepare o Thor via USB (botão abaixo) e tente de novo.");
             }
 
@@ -83,7 +85,7 @@ public sealed class DirectConnectionService(
         var result = await device.PrepareUsbTcpipAsync(ct);
         Report(result.IsSuccess
             ? "Thor preparado! Pode tirar o cabo, ligar o hotspot do Thor e clicar em \"Conectar ao Thor\"."
-            : result.Error!.Message);
+            : result.Error.Message);
         return result;
     }
 

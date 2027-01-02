@@ -10,7 +10,13 @@ public sealed partial class NetworkMonitor(
     DeviceConnection device,
     ILogger<NetworkMonitor> logger)
 {
+    internal const int MeasurementsPerWifiRead = 5;
+
     private static readonly TimeSpan PingTimeout = TimeSpan.FromSeconds(2);
+
+    private string? _wifiSerial;
+    private (int? Rssi, int? Freq) _lastWifi;
+    private int _measurementsUntilWifiRead;
 
     public async Task<NetworkSample?> MeasureAsync(CancellationToken ct = default)
     {
@@ -18,7 +24,7 @@ public sealed partial class NetworkMonitor(
         if (latency is null)
             return null;
 
-        var (rssi, freq) = await ReadWifiAsync(ct);
+        var (rssi, freq) = await ReadWifiOccasionallyAsync(ct);
         return new NetworkSample(latency.Value, rssi, freq);
     }
 
@@ -43,13 +49,28 @@ public sealed partial class NetworkMonitor(
         return ping.IsSuccess ? (int)sw.ElapsedMilliseconds : null;
     }
 
+    private async Task<(int? Rssi, int? Freq)> ReadWifiOccasionallyAsync(CancellationToken ct)
+    {
+        var serial = device.Current?.Serial.Valor;
+        if (serial == _wifiSerial && _measurementsUntilWifiRead > 0)
+        {
+            _measurementsUntilWifiRead--;
+            return _lastWifi;
+        }
+
+        _lastWifi = await ReadWifiAsync(ct);
+        _wifiSerial = serial;
+        _measurementsUntilWifiRead = _lastWifi == (null, null) ? 0 : MeasurementsPerWifiRead - 1;
+        return _lastWifi;
+    }
+
     private async Task<(int? Rssi, int? Freq)> ReadWifiAsync(CancellationToken ct)
     {
         var wifi = await device.RunAsync("shell dumpsys wifi | grep -m1 \"rssi=\"", PingTimeout, ct);
         if (!wifi.IsSuccess)
             return (null, null);
 
-        var output = wifi.Value!.StandardOutput;
+        var output = wifi.Value.StandardOutput;
 
         int? freq = FrequencyRegex().Match(output) is { Success: true } f
             ? int.Parse(f.Groups[1].Value)

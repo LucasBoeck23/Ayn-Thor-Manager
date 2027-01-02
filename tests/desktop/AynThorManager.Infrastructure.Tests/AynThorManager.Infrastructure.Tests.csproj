@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\desktop\AynThorManager.Infrastructure\AynThorManager.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\src\desktop\AynThorManager.Domain\AynThorManager.Domain.csproj" />
   </ItemGroup>
 
 </Project>

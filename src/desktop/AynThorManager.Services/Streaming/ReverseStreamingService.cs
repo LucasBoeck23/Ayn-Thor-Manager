@@ -1,3 +1,5 @@
+using AynThorManager.Domain.Dispositivo;
+using AynThorManager.Domain.Compartilhado;
 using AynThorManager.Core.Interfaces;
 using AynThorManager.Core.Models;
 using AynThorManager.Services.Connection;
@@ -99,8 +101,8 @@ public sealed class ReverseStreamingService
         {
             var names = string.Join(", ", blockingMissing.Select(p => p.Name));
             logger.LogInformation("Reverse streaming blocked: missing {Missing}", names);
-            return Result.Failure(new Error(
-                "REVERSE_PREREQUISITES_MISSING",
+            return Result.Failure(new Erro(
+                ErrorCodes.ReversePrerequisitesMissing,
                 $"Não é possível usar o PC no Thor. Faltando: {names}."));
         }
 
@@ -116,7 +118,7 @@ public sealed class ReverseStreamingService
             catch (Exception ex)
             {
                 logger.LogError(ex, "Failed to start Sunshine");
-                return Result.Failure(new Error(
+                return Result.Failure(new Erro(
                     "SUNSHINE_START_FAILED",
                     $"Não foi possível iniciar o Sunshine: {ex.Message}"));
             }
@@ -170,7 +172,7 @@ public sealed class ReverseStreamingService
 
             logger.LogWarning(
                 "Moonlight launch attempt {Attempt}/{Total} failed: {Error}",
-                attempt, MoonlightLaunchAttempts, launch.Error!.Code);
+                attempt, MoonlightLaunchAttempts, launch.Error.Code);
 
             if (attempt < MoonlightLaunchAttempts)
                 await Task.Delay(retryDelay, ct);

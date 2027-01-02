@@ -1,3 +1,4 @@
+using AynThorManager.Domain.Compartilhado;
 using AynThorManager.Core.Interfaces;
 using AynThorManager.Core.Models;
 using AynThorManager.Services.Connection;
@@ -33,9 +34,9 @@ public sealed class StreamingService(
 
     public async Task<Result> StartAsync(CancellationToken ct)
     {
-        var deviceSerial = device.Current?.Serial;
+        var deviceSerial = device.Current?.Serial.Valor;
         if (deviceSerial is null)
-            return Result.Failure(new Error("DEVICE_NOT_CONNECTED", "Conecte primeiro."));
+            return Result.Failure(new Erro("DEVICE_NOT_CONNECTED", "Conecte primeiro."));
 
         if (mirror.IsRunning)
             return Result.Success();
@@ -51,7 +52,7 @@ public sealed class StreamingService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to start scrcpy");
-            return Result.Failure(new Error("SCRCPY_START_FAILED",
+            return Result.Failure(new Erro("SCRCPY_START_FAILED",
                 $"Scrcpy não encontrado: {ex.Message}\nInstale com: sudo apt install scrcpy"));
         }
 

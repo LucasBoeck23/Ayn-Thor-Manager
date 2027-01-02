@@ -3,12 +3,19 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>Assets/app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+
+    <AssemblyName>Ayn Thor Manager</AssemblyName>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>None</DebugType>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,10 +27,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="$(TvSenderApk)"
-             Condition="Exists('$(TvSenderApk)')"
-             Link="thor-tv-sender.apk"
-             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(TvSenderApk)" Condition="Exists('$(TvSenderApk)')" Link="thor-tv-sender.apk" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -31,12 +35,15 @@
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0-preview.5.25277.114" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0-preview.5.25277.114" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.0-preview.5.25277.114" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\AynThorManager.Core\AynThorManager.Core.csproj" />
+    <ProjectReference Include="..\AynThorManager.Domain\AynThorManager.Domain.csproj" />
     <ProjectReference Include="..\AynThorManager.Services\AynThorManager.Services.csproj" />
     <ProjectReference Include="..\AynThorManager.Infrastructure\AynThorManager.Infrastructure.csproj" />
   </ItemGroup>

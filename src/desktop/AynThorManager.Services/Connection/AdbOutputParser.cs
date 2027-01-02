@@ -1,8 +1,9 @@
+using AynThorManager.Domain.Dispositivo;
 namespace AynThorManager.Services.Connection;
 
 public sealed record AdbDeviceEntry(string Serial, string State, string? Model)
 {
-    public DeviceTransport Transport => AdbOutputParser.IsNetworkSerial(Serial) ? DeviceTransport.Wifi : DeviceTransport.Usb;
+    public TipoDeTransporte Transport => AdbOutputParser.IsNetworkSerial(Serial) ? TipoDeTransporte.Wifi : TipoDeTransporte.Usb;
 
     public bool IsReady => State == "device";
 }

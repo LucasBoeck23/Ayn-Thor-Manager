@@ -1,11 +1,15 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/desktop/AynThorManager.Application/AynThorManager.Application.csproj" />
     <Project Path="src/desktop/AynThorManager.Core/AynThorManager.Core.csproj" />
     <Project Path="src/desktop/AynThorManager.Desktop/AynThorManager.Desktop.csproj" />
+    <Project Path="src/desktop/AynThorManager.Domain/AynThorManager.Domain.csproj" />
     <Project Path="src/desktop/AynThorManager.Infrastructure/AynThorManager.Infrastructure.csproj" />
     <Project Path="src/desktop/AynThorManager.Services/AynThorManager.Services.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/desktop/AynThorManager.Application.Tests/AynThorManager.Application.Tests.csproj" />
+    <Project Path="tests/desktop/AynThorManager.Domain.Tests/AynThorManager.Domain.Tests.csproj" />
     <Project Path="tests/desktop/AynThorManager.Infrastructure.Tests/AynThorManager.Infrastructure.Tests.csproj" />
     <Project Path="tests/desktop/AynThorManager.Services.Tests/AynThorManager.Services.Tests.csproj" />
   </Folder>

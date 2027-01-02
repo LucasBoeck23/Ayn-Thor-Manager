@@ -78,7 +78,7 @@ public class TvSenderServiceTests : IDisposable
         var result = await _sender.InstallAsync("/nao/existe/sender.apk", default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("TV_APK_NOT_FOUND", result.Error!.Code);
+        Assert.Equal("TV_APK_NOT_FOUND", result.Error.Code);
         Assert.Equal(calls, _adb.Calls.Count);
     }
 
@@ -87,7 +87,7 @@ public class TvSenderServiceTests : IDisposable
     {
         var result = await _sender.InstallAsync(string.Empty, default);
 
-        Assert.Equal("TV_APK_NOT_FOUND", result.Error!.Code);
+        Assert.Equal("TV_APK_NOT_FOUND", result.Error.Code);
         Assert.Empty(_adb.Calls);
     }
 
@@ -101,7 +101,7 @@ public class TvSenderServiceTests : IDisposable
 
         var result = await _sender.InstallAsync(apk, default);
 
-        Assert.Equal("TV_SENDER_INSTALL_FAILED", result.Error!.Code);
+        Assert.Equal("TV_SENDER_INSTALL_FAILED", result.Error.Code);
         Assert.Contains("INSTALL_FAILED_OLDER_SDK", result.Error.Message);
         Assert.DoesNotContain("segunda linha", result.Error.Message);
     }
@@ -115,7 +115,7 @@ public class TvSenderServiceTests : IDisposable
 
         var result = await _sender.InstallAsync(apk, default);
 
-        Assert.Equal("TV_SENDER_INSTALL_FAILED", result.Error!.Code);
+        Assert.Equal("TV_SENDER_INSTALL_FAILED", result.Error.Code);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class TvSenderServiceTests : IDisposable
     {
         var result = await _sender.InstallAsync(CreateApk(), default);
 
-        Assert.Equal("TV_SENDER_INSTALL_FAILED", result.Error!.Code);
+        Assert.Equal("TV_SENDER_INSTALL_FAILED", result.Error.Code);
         Assert.Empty(_adb.Calls);
     }
 
@@ -147,7 +147,7 @@ public class TvSenderServiceTests : IDisposable
 
         var result = await _sender.LaunchAsync(default);
 
-        Assert.Equal("TV_SENDER_START_FAILED", result.Error!.Code);
+        Assert.Equal("TV_SENDER_START_FAILED", result.Error.Code);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public class TvSenderServiceTests : IDisposable
     {
         var result = await _sender.LaunchAsync(default);
 
-        Assert.Equal("TV_SENDER_START_FAILED", result.Error!.Code);
+        Assert.Equal("TV_SENDER_START_FAILED", result.Error.Code);
         Assert.Empty(_adb.Calls);
     }
 }

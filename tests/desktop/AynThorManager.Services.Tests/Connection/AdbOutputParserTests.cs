@@ -1,3 +1,4 @@
+using AynThorManager.Domain.Dispositivo;
 using AynThorManager.Services.Connection;
 using static AynThorManager.Services.Tests.Fakes.AdbOutputs;
 
@@ -13,8 +14,8 @@ public class AdbOutputParserTests
         Assert.Equal(2, devices.Count);
         Assert.Equal(new AdbDeviceEntry(UsbSerial, "device", "AYN_Thor"), devices[0]);
         Assert.Equal(new AdbDeviceEntry(WifiSerial, "device", "AYN_Thor"), devices[1]);
-        Assert.Equal(DeviceTransport.Usb, devices[0].Transport);
-        Assert.Equal(DeviceTransport.Wifi, devices[1].Transport);
+        Assert.Equal(TipoDeTransporte.Usb, devices[0].Transport);
+        Assert.Equal(TipoDeTransporte.Wifi, devices[1].Transport);
         Assert.All(devices, d => Assert.True(d.IsReady));
     }
 
@@ -49,11 +50,11 @@ public class AdbOutputParserTests
     }
 
     [Theory]
-    [InlineData("192.168.1.17:43321", DeviceTransport.Wifi)]
-    [InlineData("adb-c26efaeb-AbCdEf._adb-tls-connect._tcp", DeviceTransport.Wifi)]
-    [InlineData("c26efaeb", DeviceTransport.Usb)]
-    [InlineData("emulator-5554", DeviceTransport.Usb)]
-    public void Transport_is_derived_from_the_serial(string serial, DeviceTransport expected) =>
+    [InlineData("192.168.1.17:43321", TipoDeTransporte.Wifi)]
+    [InlineData("adb-c26efaeb-AbCdEf._adb-tls-connect._tcp", TipoDeTransporte.Wifi)]
+    [InlineData("c26efaeb", TipoDeTransporte.Usb)]
+    [InlineData("emulator-5554", TipoDeTransporte.Usb)]
+    public void Transport_is_derived_from_the_serial(string serial, TipoDeTransporte expected) =>
         Assert.Equal(expected, new AdbDeviceEntry(serial, "device", null).Transport);
 
     [Theory]

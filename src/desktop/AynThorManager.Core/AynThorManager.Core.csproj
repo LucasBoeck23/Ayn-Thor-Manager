@@ -7,4 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\AynThorManager.Domain\AynThorManager.Domain.csproj" />
+  </ItemGroup>
 </Project>

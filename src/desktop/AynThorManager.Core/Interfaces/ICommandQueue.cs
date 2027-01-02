@@ -1,3 +1,4 @@
+using AynThorManager.Domain.Compartilhado;
 ﻿using AynThorManager.Core.Models;
 
 namespace AynThorManager.Core.Interfaces;

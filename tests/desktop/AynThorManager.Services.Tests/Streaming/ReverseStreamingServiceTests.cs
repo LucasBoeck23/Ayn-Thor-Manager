@@ -1,3 +1,4 @@
+using AynThorManager.Domain.Compartilhado;
 using AynThorManager.Core.Models;
 using AynThorManager.Services.Connection;
 using AynThorManager.Services.Streaming;
@@ -73,7 +74,7 @@ public class ReverseStreamingServiceTests
         var result = await service.StartAsync(ct: default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("REVERSE_PREREQUISITES_MISSING", result.Error!.Code);
+        Assert.Equal(ErrorCodes.ReversePrerequisitesMissing, result.Error.Code);
         Assert.Contains("Thor conectado", result.Error.Message);
         Assert.Equal(0, _host.StartCount);
     }
@@ -103,7 +104,7 @@ public class ReverseStreamingServiceTests
         var result = await service.StartAsync(ct: default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("REVERSE_PREREQUISITES_MISSING", result.Error!.Code);
+        Assert.Equal(ErrorCodes.ReversePrerequisitesMissing, result.Error.Code);
         Assert.Contains("Sunshine instalado", result.Error.Message);
         Assert.Equal(0, _host.StartCount);
     }
@@ -118,7 +119,7 @@ public class ReverseStreamingServiceTests
         var result = await service.StartAsync(ct: default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("REVERSE_PREREQUISITES_MISSING", result.Error!.Code);
+        Assert.Equal(ErrorCodes.ReversePrerequisitesMissing, result.Error.Code);
         Assert.Contains("Moonlight", result.Error.Message);
         Assert.Equal(0, _host.StartCount);
     }
@@ -203,7 +204,7 @@ public class ReverseStreamingServiceTests
         var result = await service.StartAsync(ct: default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("SUNSHINE_START_FAILED", result.Error!.Code);
+        Assert.Equal("SUNSHINE_START_FAILED", result.Error.Code);
     }
 
     [Fact]
@@ -234,7 +235,7 @@ public class ReverseStreamingServiceTests
         var result = await service.StartAsync(ct: default);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("MOONLIGHT_LAUNCH_FAILED", result.Error!.Code);
+        Assert.Equal("MOONLIGHT_LAUNCH_FAILED", result.Error.Code);
         Assert.Equal(3, _adb.CountOf($"-s {WifiSerial} {Launch}"));
         Assert.Equal(1, _host.StopCount);
         Assert.False(_host.IsRunning);
@@ -257,7 +258,7 @@ public class ReverseStreamingServiceTests
         _adb.On($"-s {WifiSerial} shell echo probe", stderr: DeviceOffline);
         var probe = await _connection.RunAsync("shell echo probe", TimeSpan.FromSeconds(1), default);
         Assert.False(probe.IsSuccess);
-        Assert.Equal("DEVICE_LOST", probe.Error!.Code);
+        Assert.Equal("DEVICE_LOST", probe.Error.Code);
         Assert.Null(_connection.Current);
 
         var error = Assert.Single(statuses);
@@ -325,7 +326,7 @@ public class ReverseStreamingServiceTests
 
         var first = await service.StartAsync(ct: default);
         Assert.False(first.IsSuccess);
-        Assert.Equal("MOONLIGHT_LAUNCH_FAILED", first.Error!.Code);
+        Assert.Equal("MOONLIGHT_LAUNCH_FAILED", first.Error.Code);
         Assert.False(service.IsRunning);
 
         _adb.On($"-s {WifiSerial} {Launch}", stdout: "Events injected: 1\n");
